@@ -89,3 +89,13 @@ def test_exchange_upload_button_labels():
         html = get(f"exchanges/{slug}.html")
         buttons = re.findall(r'<a href="/' + slug + r'" class="btn-cta btn-asistencia">([^<]+)</a>', html)
         assert buttons == [f"Subir CSV de {name}"] * 2, (slug, buttons)
+
+
+def test_exchange_first_content_block_is_initial_cta():
+    for slug in ("binance","bitvavo","kraken","coinbase","nexo","cryptocom","bit2me"):
+        html=get(f"exchanges/{slug}.html")
+        assert re.search(r'<div class="content-main prose apple-assistance">\s*<div class="asistencia-block">',html),slug
+    html=get("exchanges/coinbase.html")
+    assert html.count('id="definicion"')==1
+    assert re.search(r'<h2 id="fifo">[^<]+</h2>\s*<p id="definicion">',html)
+    assert 'class="hero-snippet highlight-box" id="definicion"' not in html

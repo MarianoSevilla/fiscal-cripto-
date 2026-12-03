@@ -123,10 +123,29 @@ def run_apple_hero_standard(browser,origin):
             assert abs(hero["y"]-nav["y"]-nav["height"])<1,(name,width,hero,nav)
             assert page.locator(".hero h1 br").count()==0,(name,width,"forced break")
             assert page.locator(".hero .hero-snippet").count()==0,(name,width,"editorial card inside intro")
+            # The approved family order is hero, initial CTA, editorial article.
+            content=page.locator(".content-main.prose")
+            assert content.count()==1,(name,width,"main article count")
+            assert content.evaluate("""e=>{
+                const first=e.firstElementChild;
+                return first?.matches("div.asistencia-block:not(.cta-mid)") &&
+                    first.nextElementSibling?.matches("h2:not(.asistencia-badge)");
+            }"""),(name,width,"the initial CTA must precede all editorial content")
+            first_card=content.locator(":scope > .asistencia-block:not(.cta-mid)")
+            assert first_card.count()==1 and first_card.is_visible()
+            assert first_card.locator(".btn-asistencia").get_attribute("href")=="/"+name
             if name=="coinbase":
                 snippet=page.locator(".content-main #definicion")
                 assert snippet.count()==1 and snippet.is_visible(),(name,width,"editorial definition missing")
                 assert snippet.bounding_box()["y"]>=hero["y"]+hero["height"]-1,(name,width,"definition overlaps intro")
+                assert snippet.evaluate("""e=>e.matches("p#definicion:not([class])") &&
+                    e.previousElementSibling?.matches("h2#fifo")"""),(name,width,"definition must be plain prose in the FIFO section")
+                card_rect=first_card.bounding_box()
+                assert snippet.bounding_box()["y"]>=card_rect["y"]+card_rect["height"]-1,(name,width,"definition precedes CTA")
+                props=["font-family","font-size","line-height","color","background-color","padding-top","padding-bottom","border-left-width"]
+                compare(page,"#definicion",page,"#fifo + p + p",props,width,name)
+                assert "accounts.coinbase.com/statements" in snippet.inner_text()
+                assert "1626" in snippet.inner_text() and "0033" in snippet.inner_text()
             assert page.locator(".hero").evaluate("e=>e.scrollWidth<=e.clientWidth+1"),(name,width,"hero overflow")
             compare_mid_cta(page,cta_reference,width,name)
             assert_home_panels(page,home,width,name,3)
