@@ -2131,7 +2131,7 @@
       (quote.correction_free
         ? 'Esta es tu corrección gratuita dentro del plazo de 30 días.\nNo se consumirán créditos.\n'
         : `Presupuesto máximo: ${quote.max_credits} créditos (${quote.row_credits} por volumen + ${quote.complexity_credits} por archivos adicionales).\nSaldo disponible: ${quote.balance.available}.\n` +
-          'Se consumen si el análisis termina con un resultado definitivo o provisional útil. Los errores restituyen la reserva.\n') +
+          'El análisis consume créditos tanto si el resultado es definitivo como si es provisional. Si faltan datos, el informe indicará qué queda pendiente y qué documentación puedes aportar. Si el procesamiento falla, se liberan los créditos reservados.\n') +
       '¿Autorizas el análisis?'
     );
     if (!consent) return null;
