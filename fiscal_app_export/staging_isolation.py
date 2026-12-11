@@ -161,6 +161,9 @@ def staging_request_denial(*, host: str, path: str, method: str, origin: str | N
     # The Flask handlers independently enforce pilot readiness, authentication,
     # CSRF on purchases, and Stripe signatures on the test callback.
     if (method.upper(), path) in {
+        ("GET", "/account"),
+        ("GET", "/api/me"),
+        ("GET", "/api/credits/status"),
         ("GET", "/api/credits/csrf"),
         ("POST", "/api/credits/purchases/basic"),
         ("POST", "/api/webhooks/stripe-credits-test"),
