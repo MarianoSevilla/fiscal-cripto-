@@ -310,7 +310,16 @@ def register_analysis_hooks(app):
 @credits_bp.get("/api/credits/status")
 @login_required
 def status():
-    return jsonify({"enabled": _pilot_ready(), "balance": balance(current_user.id) if _pilot_ready() else None})
+    enabled = _pilot_ready()
+    data = {"enabled": enabled, "balance": balance(current_user.id) if enabled else None}
+    purchase_id = request.args.get("purchase_id")
+    if enabled and purchase_id:
+        row = CreditPurchase.query.filter_by(id=purchase_id, user_id=current_user.id).first()
+        if row is None:
+            return jsonify({"error": "Compra no encontrada."}), 404
+        data["purchase"] = {"status": row.status, "credits": row.credits,
+                            "amount_cents": row.amount_cents}
+    return jsonify(data), 200, {"Cache-Control": "no-store"}
 
 
 @credits_bp.get("/api/credits/csrf")
