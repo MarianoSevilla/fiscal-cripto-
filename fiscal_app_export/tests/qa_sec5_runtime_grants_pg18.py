@@ -112,7 +112,7 @@ def _negative_privileges(password, tables):
         assert cur.fetchone() == (False, False, False, False, False,
                                   False, False, True)
         cur.execute("SELECT version_num FROM public.alembic_version")
-        assert cur.fetchone() == ("b4c5d6e7f8a9",)
+        assert cur.fetchone() == ("c5d6e7f8a9b0",)
         _deny(cur, "DELETE FROM public.alembic_version")
         _deny(cur, "TRUNCATE TABLE public.contactos")
         _deny(cur, "CREATE TABLE public.sec5_unauthorized_ci (id integer)")

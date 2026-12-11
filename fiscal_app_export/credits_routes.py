@@ -50,7 +50,7 @@ def _pilot_ready() -> bool:
         revisions = db.session.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalars().all()
-        return revisions == [CREDITS_EXECUTION_HEAD]
+        return revisions in ([CREDITS_EXECUTION_HEAD], ["c5d6e7f8a9b0"])
     except Exception:
         db.session.rollback()
         return False

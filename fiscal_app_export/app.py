@@ -263,6 +263,8 @@ app.register_blueprint(comms_bp)
 from credits_routes import credits_bp, register_analysis_hooks  # noqa: E402
 app.register_blueprint(credits_bp)
 register_analysis_hooks(app)
+from credit_support import register_credit_support_cli  # noqa: E402
+register_credit_support_cli(app)
 
 # ── RESEND (email) ────────────────────────────
 resend.api_key = os.environ.get("RESEND_API_KEY", "")

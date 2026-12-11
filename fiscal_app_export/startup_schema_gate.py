@@ -16,7 +16,7 @@ from sqlalchemy import inspect, text
 from app import app, db
 
 
-EXPECTED_GRAPH_HEAD = "b4c5d6e7f8a9"
+EXPECTED_GRAPH_HEAD = "c5d6e7f8a9b0"
 PRE_CREDITS_HEAD = "z9a0b1c2d3e4"
 CREDITS_MVP_HEAD = "a2b3c4d5e6f7"
 POST_CREDITS_HEAD = "b4c5d6e7f8a9"
@@ -32,10 +32,11 @@ CREDIT_SCHEMA_TABLES = (
     "credit_stripe_event_receipts",
     "credit_analyses",
     "credit_report_artifacts",
+    "credit_support_resolutions",
 )
 # Compatibility aliases for existing inventory tooling, which describes the
 # fully migrated schema rather than the transitional startup state.
-EXPECTED_HEAD = POST_CREDITS_HEAD
+EXPECTED_HEAD = EXPECTED_GRAPH_HEAD
 SCHEMA_TABLES = BASE_SCHEMA_TABLES + CREDIT_SCHEMA_TABLES
 REQUIRED_COLUMNS = (
     "rafa_fee_cents",
@@ -103,8 +104,10 @@ def _migration_graph_head() -> str:
         raise StartupSchemaError("migration graph is not the approved application single head")
     post_credits = script.get_revision(POST_CREDITS_HEAD)
     credits_mvp = script.get_revision(CREDITS_MVP_HEAD)
+    support = script.get_revision(EXPECTED_GRAPH_HEAD)
     if (credits_mvp is None or credits_mvp.down_revision != PRE_CREDITS_HEAD
-            or post_credits is None or post_credits.down_revision != CREDITS_MVP_HEAD):
+            or post_credits is None or post_credits.down_revision != CREDITS_MVP_HEAD
+            or support is None or support.down_revision != POST_CREDITS_HEAD):
         raise StartupSchemaError("migration graph is not the approved application single head")
     return EXPECTED_GRAPH_HEAD
 
@@ -129,7 +132,7 @@ def verify_schema_readonly() -> None:
                 tables = set(inspector.get_table_names(schema="public"))
                 versions = conn.execute(text("SELECT version_num FROM public.alembic_version")).scalars().all()
                 if len(versions) != 1 or versions[0] not in {
-                    PRE_CREDITS_HEAD, CREDITS_MVP_HEAD, POST_CREDITS_HEAD,
+                    PRE_CREDITS_HEAD, CREDITS_MVP_HEAD, POST_CREDITS_HEAD, EXPECTED_GRAPH_HEAD,
                 }:
                     raise StartupSchemaError("database revision is not an approved transition state")
                 revision = versions[0]
@@ -154,12 +157,16 @@ def verify_schema_readonly() -> None:
                     }
                     required_indexes = BASE_REQUIRED_INDEXES | CREDIT_REQUIRED_INDEXES
 
+                if revision != EXPECTED_GRAPH_HEAD:
+                    model_tables.discard("credit_support_resolutions")
+                    schema_tables.discard("credit_support_resolutions")
+
                 required = model_tables | schema_tables | {"alembic_version"}
                 if not model_tables or not required.issubset(tables):
                     raise StartupSchemaError("required application tables are absent")
 
                 for table, model in db.metadata.tables.items():
-                    if revision == PRE_CREDITS_HEAD and table in credit_tables:
+                    if table not in model_tables:
                         continue
                     known_columns = {
                         col["name"] for col in inspector.get_columns(table, schema="public")

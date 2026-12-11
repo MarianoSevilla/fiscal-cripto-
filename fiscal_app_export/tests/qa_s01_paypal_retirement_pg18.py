@@ -56,7 +56,7 @@ def _graph():
     cfg.set_main_option("script_location", str(ROOT / "migrations"))
     script = ScriptDirectory.from_config(cfg)
     heads = tuple(script.get_heads())
-    assert heads == ("b4c5d6e7f8a9",), (
+    assert heads == ("c5d6e7f8a9b0",), (
         f"Se requiere un solo Alembic head S01: {heads!r}"
     )
     known = {rev.revision for rev in script.walk_revisions()}
