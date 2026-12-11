@@ -164,7 +164,7 @@ def staging_request_denial(*, host: str, path: str, method: str, origin: str | N
         ("GET", "/api/credits/csrf"),
         ("POST", "/api/credits/purchases/basic"),
         ("POST", "/api/webhooks/stripe-credits-test"),
-    } and all(os.environ.get(flag, "").lower() in {"1", "true", "yes", "on"}
+    } and all(os.environ.get(flag, "").lower() == "true"
               for flag in ("FIFO_CREDITS_ENABLED", "FIFO_CREDITS_TEST_MODE")):
         return None
     if method.upper() not in ("GET", "HEAD", "OPTIONS"):
