@@ -28,8 +28,8 @@ def checkout_session_params(*, purchase, base_url: str) -> dict:
         }],
         "metadata": {"credits_purchase_id": purchase.id},
         "payment_intent_data": {"metadata": {"credits_purchase_id": purchase.id}},
-        "success_url": base_url.rstrip("/") + "/account?credits_purchase=pending",
-        "cancel_url": base_url.rstrip("/") + "/account?credits_purchase=cancelled",
+        "success_url": base_url.rstrip("/") + "/account?credits_purchase=pending&purchase_id=" + purchase.id,
+        "cancel_url": base_url.rstrip("/") + "/account?credits_purchase=cancelled&purchase_id=" + purchase.id,
     }
 
 
