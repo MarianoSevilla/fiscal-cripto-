@@ -5244,6 +5244,7 @@ def me():
     if not current_user.is_authenticated:
         return jsonify({"user": None})
     return jsonify({"user": {
+        "credits_pilot":  bool(app.config.get("CREDITS_ENABLED") and app.config.get("CREDITS_TEST_MODE")),
         "email":          current_user.email,
         "full_name":      current_user.full_name or "",
         "nif":            current_user.nif or "",
