@@ -72,6 +72,61 @@
     </div>
   </div>
 
+  <section class="section" id="creditPurchase" hidden>
+    <h2 class="section-title">Tus créditos FIFO</h2>
+    <p id="creditPurchaseMessage" role="status" aria-live="polite"></p>
+    <p id="creditPurchaseBalance"></p>
+    <button type="button" class="btn btn-muted" id="creditPurchaseRefresh">Actualizar saldo</button>
+    <a class="btn btn-muted" href="/herramientas">Continuar con mi análisis FIFO</a>
+  </section>
+<script>
+(() => {
+  const panel = document.getElementById('creditPurchase');
+  const message = document.getElementById('creditPurchaseMessage');
+  const saldo = document.getElementById('creditPurchaseBalance');
+  const params = new URLSearchParams(location.search);
+  const purchase = params.get('purchase_id');
+  const cancelled = params.get('credits_purchase') === 'cancelled';
+  let timer, attempts = 0, running = false;
+  async function refresh() {
+    if (running) return;
+    running = true;
+    clearTimeout(timer);
+    try {
+      const url = '/api/credits/status' + (purchase ? '?purchase_id=' + encodeURIComponent(purchase) : '');
+      const response = await fetch(url, {cache: 'no-store', credentials: 'same-origin'});
+      if (!response.ok) throw new Error('status');
+      const data = await response.json();
+      if (!data.enabled) return;
+      panel.hidden = false;
+      saldo.textContent = 'Saldo disponible: ' + data.balance.available + ' créditos.';
+      const order = data.purchase;
+      if (order && order.status === 'paid') {
+        message.textContent = 'Compra confirmada. Has adquirido ' + order.credits + ' créditos por ' +
+          (order.amount_cents / 100).toLocaleString('es-ES', {style:'currency',currency:'EUR'}) + '.';
+      } else if (order && ['refund_review','refunded'].includes(order.status)) {
+        message.textContent = 'La compra está en revisión o ha sido reembolsada.';
+      } else if (cancelled || (order && order.status === 'cancelled')) {
+        message.textContent = 'Compra cancelada. Puedes iniciar una nueva compra cuando lo necesites.';
+      } else if (order || params.get('credits_purchase') === 'pending') {
+        message.textContent = 'Estamos comprobando el pago. Actualizaremos el saldo cuando se confirme.';
+        if (++attempts < 15) timer = setTimeout(refresh, 2000);
+        else message.textContent = 'La confirmación sigue pendiente. Actualiza el saldo en unos instantes.';
+      } else {
+        message.textContent = 'Consulta tu saldo de créditos.';
+      }
+    } catch {
+      if (params.has('credits_purchase')) {
+        panel.hidden = false;
+        message.textContent = 'No hemos podido comprobar el pago. Actualiza el saldo antes de repetir la compra.';
+      }
+    } finally { running = false; }
+  }
+  document.getElementById('creditPurchaseRefresh').addEventListener('click', () => { attempts = 0; refresh(); });
+  document.addEventListener("credits-pilot-ready", refresh, {once: true});
+})();
+</script>
+
   <!-- Datos personales (nombre + NIF unificados) -->
   <div class="section">
     <h2 class="section-title">Datos personales</h2>
@@ -213,6 +268,7 @@ document.getElementById('accountRetry').addEventListener('click', () => window.l
     document.body.dataset.isGoogle = u.is_google ? 'true' : 'false';
     document.getElementById('accountContent').hidden = false;
     document.getElementById('accountLoading').hidden = true;
+    if (u.credits_pilot === true) document.dispatchEvent(new Event('credits-pilot-ready'));
   } catch {
     document.getElementById('accountStatusText').textContent =
       'No podemos comprobar tu sesión en este momento. Vuelve a intentarlo.';
