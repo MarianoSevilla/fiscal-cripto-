@@ -51,6 +51,27 @@
     </div>
     <div id="accountContent" hidden>
 
+  <!-- Información de cuenta -->
+  <div class="section">
+    <h2 class="section-title">Información de cuenta</h2>
+    <div class="row">
+      <span class="row-label">Correo electrónico</span>
+      <span class="row-value" id="infoEmail">—</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Estado del email</span>
+      <span id="infoVerified">—</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Plan</span>
+      <span id="infoPlan">—</span>
+    </div>
+    <div class="row">
+      <span class="row-label">Miembro desde</span>
+      <span class="row-value" id="infoCreated">—</span>
+    </div>
+  </div>
+
   <section class="section" id="creditPurchase" hidden>
     <h2 class="section-title">Tus créditos FIFO</h2>
     <p id="creditPurchaseMessage" role="status" aria-live="polite"></p>
@@ -105,27 +126,6 @@
   refresh();
 })();
 </script>
-
-  <!-- Información de cuenta -->
-  <div class="section">
-    <h2 class="section-title">Información de cuenta</h2>
-    <div class="row">
-      <span class="row-label">Correo electrónico</span>
-      <span class="row-value" id="infoEmail">—</span>
-    </div>
-    <div class="row">
-      <span class="row-label">Estado del email</span>
-      <span id="infoVerified">—</span>
-    </div>
-    <div class="row">
-      <span class="row-label">Plan</span>
-      <span id="infoPlan">—</span>
-    </div>
-    <div class="row">
-      <span class="row-label">Miembro desde</span>
-      <span class="row-value" id="infoCreated">—</span>
-    </div>
-  </div>
 
   <!-- Datos personales (nombre + NIF unificados) -->
   <div class="section">
