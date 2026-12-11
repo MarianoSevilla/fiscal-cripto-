@@ -5,7 +5,7 @@
 **Fecha de corte:** 28/10/2026.  
 **Repositorio base:** `MarianoSevilla/fiscal-cripto-`, `main@2b360475f2ec2bb9c7a2e032a6db8efc57161d66`.  
 **Fuentes del código:** `fiscal_app_export/models.py`, `app.py::_anonymize_user`, `static/privacidad.html#conservacion`, `communications/`, `fifo_pdf_lifecycle.py`.  
-**Alcance de la comprobación:** modelo ORM (23 tablas en el corte de esta revisión), comportamiento de la función de eliminación y texto publicado. **No** auditoría de todas las tablas físicas, copias de seguridad o datos de producción.
+**Alcance de la comprobación:** modelo ORM (24 tablas en el corte de esta revisión), comportamiento de la función de eliminación y texto publicado. **No** auditoría de todas las tablas físicas, copias de seguridad o datos de producción.
 
 ## 1. Conclusión sobre «Eliminar mi cuenta»
 
@@ -20,7 +20,7 @@ La función **desactiva y desidentifica parcialmente** la fila de `users`, **no*
 
 El mensaje de la página `/privacidad#conservacion` ya advierte que la eliminación no borra automáticamente todas las filas relacionadas. No cambiar su texto para prometer borrado global.
 
-## 2. Matriz de las 23 tablas del modelo ORM
+## 2. Matriz de las 24 tablas del modelo ORM
 
 **Lectura:** «Actual» es lo que hace el código al eliminar una cuenta. «Acordar» es una decisión pendiente antes de programar una limpieza. No se fijan plazos legales hipotéticos.
 
@@ -49,8 +49,9 @@ El mensaje de la página `/privacidad#conservacion` ya advierte que la eliminaci
 | `credit_stripe_event_receipts` | ID/tipo de evento Stripe y compra vinculada | Permanece; evita procesar dos veces un evento mientras exista la compra | Mantener con la evidencia de compra necesaria para idempotencia y conciliación; no purgar eventos de compras abiertas o disputadas |
 | `credit_analyses` | Usuario, exchange, ejercicios, filas, huella de archivos, créditos y vínculo de corrección | Permanece; no almacena los CSV, pero sí metadatos vinculables y una huella | Revisar junto con el expediente, corrección de 30 días, soporte y estado de pago; no hay borrado periódico implementado |
 | `credit_report_artifacts` | PDF adquirido cifrado AES-GCM, versión de clave y vencimiento | El código fija 365 días; elimina de forma oportunista al almacenar otro documento o al intentar descargar uno vencido, no mediante una tarea programada | Dato fiscal de alto impacto; acceso por usuario, conservar solo hasta el vencimiento implementado y verificar la eliminación física conforme a la política aprobada |
+| `credit_support_resolutions` | Análisis vinculado, operador, motivo, fecha y créditos ajustados | Evidencia del ajuste y de la idempotencia. Revisar junto al análisis y sus movimientos de saldo | Acceso restringido a soporte. Sin purga automática ni plazo de supresión aprobado |
 
-**Observación de alcance:** las 23 tablas declaradas en el ORM se comparan con esta matriz mediante una prueba de regresión. Toda nueva tabla requiere finalidad y criterio de conservación documentados antes de actualizar el inventario; comparar también con el esquema PostgreSQL real.
+**Observación de alcance:** las 24 tablas declaradas en el ORM se comparan con esta matriz mediante una prueba de regresión. Toda nueva tabla requiere finalidad y criterio de conservación documentados antes de actualizar el inventario; comparar también con el esquema PostgreSQL real.
 
 ## 3. Datos fuera de estas tablas
 

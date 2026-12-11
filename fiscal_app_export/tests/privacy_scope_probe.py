@@ -12,7 +12,7 @@ from models import (
     AdvisoryInternalNote, AdvisoryAuditLog, CommunicationCampaign,
     CommunicationDelivery, Resource, ResourceRequest, CreditWallet,
     CreditLedgerEntry, CreditPurchase, CreditStripeEventReceipt, CreditAnalysis,
-    CreditReportArtifact,
+    CreditReportArtifact, CreditSupportResolution,
 )
 
 MODELS = (
@@ -22,7 +22,7 @@ MODELS = (
     AdvisoryInternalNote, AdvisoryAuditLog, CommunicationCampaign,
     CommunicationDelivery, Resource, ResourceRequest, CreditWallet,
     CreditLedgerEntry, CreditPurchase, CreditStripeEventReceipt, CreditAnalysis,
-    CreditReportArtifact,
+    CreditReportArtifact, CreditSupportResolution,
 )
 
 # References tied to subject by a verified user ID.
@@ -139,6 +139,9 @@ def inventory_verified_user_synthetic(session, *, user_id, original_email):
                 select(CreditPurchase.id).where(CreditPurchase.user_id == user_id)
             )),
             (CreditReportArtifact, CreditReportArtifact.analysis_id.in_(
+                select(CreditAnalysis.id).where(CreditAnalysis.user_id == user_id)
+            )),
+            (CreditSupportResolution, CreditSupportResolution.analysis_id.in_(
                 select(CreditAnalysis.id).where(CreditAnalysis.user_id == user_id)
             )),
         )
