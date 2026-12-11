@@ -6,6 +6,7 @@ Never include secret values in errors, logs, or responses.
 """
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from urllib.parse import urlsplit
 
@@ -157,6 +158,15 @@ def staging_request_denial(*, host: str, path: str, method: str, origin: str | N
         return 421, "Staging host not authorized"
     if origin and origin != STAGING_BASE_URL:
         return 403, "Staging origin not authorized"
+    # The Flask handlers independently enforce pilot readiness, authentication,
+    # CSRF on purchases, and Stripe signatures on the test callback.
+    if (method.upper(), path) in {
+        ("GET", "/api/credits/csrf"),
+        ("POST", "/api/credits/purchases/basic"),
+        ("POST", "/api/webhooks/stripe-credits-test"),
+    } and all(os.environ.get(flag, "").lower() in {"1", "true", "yes", "on"}
+              for flag in ("FIFO_CREDITS_ENABLED", "FIFO_CREDITS_TEST_MODE")):
+        return None
     if method.upper() not in ("GET", "HEAD", "OPTIONS"):
         return 503, "Staging changes temporarily disabled"
     if not _is_reviewed_staging_read(path):
