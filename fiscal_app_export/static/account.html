@@ -123,7 +123,7 @@
     } finally { running = false; }
   }
   document.getElementById('creditPurchaseRefresh').addEventListener('click', () => { attempts = 0; refresh(); });
-  refresh();
+  document.addEventListener("credits-pilot-ready", refresh, {once: true});
 })();
 </script>
 
@@ -268,6 +268,7 @@ document.getElementById('accountRetry').addEventListener('click', () => window.l
     document.body.dataset.isGoogle = u.is_google ? 'true' : 'false';
     document.getElementById('accountContent').hidden = false;
     document.getElementById('accountLoading').hidden = true;
+    if (u.credits_pilot === true) document.dispatchEvent(new Event('credits-pilot-ready'));
   } catch {
     document.getElementById('accountStatusText').textContent =
       'No podemos comprobar tu sesión en este momento. Vuelve a intentarlo.';
