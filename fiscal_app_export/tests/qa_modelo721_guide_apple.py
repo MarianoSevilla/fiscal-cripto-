@@ -26,9 +26,6 @@ def run_modelo721_guide_apple(browser,origin):
             (".how-intro h1",".how-intro h1",["font-family","font-size","line-height","font-weight","letter-spacing","text-wrap","max-width","width","margin-bottom"]),
             (".how-intro .how-lead",".how-intro .how-lead",["font-size","line-height","color","width","max-width","margin-bottom"]),
             (".how-intro .apple-eyebrow",".how-intro .apple-eyebrow",["font-size","font-weight","color","margin-bottom"]),
-            (".how-actions",".how-actions",["margin-top"]),
-            (".how-actions .apple-button",".how-actions .apple-button",["font-family","font-size","font-weight","background-color","color","min-height","border-radius","padding-left","padding-right","width"]),
-            (".how-micro",".how-micro",["margin-top","font-size","color"]),
             (".how-section",".how-section",["padding-top","padding-bottom"]),
             (".apple-catalog-grid",".apple-catalog-grid",["grid-template-columns","gap"]),
             (".apple-catalog-card",".apple-catalog-card",["background-color","border-color","border-radius","padding-top","padding-left"]),
@@ -36,6 +33,7 @@ def run_modelo721_guide_apple(browser,origin):
             (".apple-footer",".apple-footer",["background-color","padding-top","padding-bottom"]),
         ]:
             assert styles(page,selector,props)==styles(ref,reference,props),(width,selector,styles(page,selector,props),styles(ref,reference,props))
+        assert page.locator(".how-intro .how-actions, .how-intro .how-micro").count()==0
         assert page.locator("#snavBtnSignup").text_content()=="Crear cuenta"
         assert page.locator(".how-intro h1 br").count()==0
         for sel in (".how-intro h1",".how-intro p.how-lead"):
@@ -48,8 +46,8 @@ def run_modelo721_guide_apple(browser,origin):
         assert not geometry(page,width),(width,geometry(page,width))
         assert page.locator("#quien-debe-presentar-modelo-721 .apple-catalog-card").count()==6
         assert page.locator("#como-funciona-herramienta-721 .apple-catalog-card").count()==4
-        assert page.locator("#exchanges-extranjeros-modelo-721 img").count()==7
-        assert page.locator(".apple-faq-item").count()==6
+        assert page.locator("#exchanges-extranjeros-modelo-721 img").count()==9
+        assert page.locator(".apple-faq-item").count()==9
         faq=page.locator(".apple-faq-item").first
         faq.locator("summary").click();assert faq.get_attribute("open") is not None
         faq.locator("summary").click()

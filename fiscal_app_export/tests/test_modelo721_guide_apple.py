@@ -16,14 +16,27 @@ def test_modelo721_editorial_apple():
     assert '<meta name="robots" content="index, follow">' in s
     for anchor in ("que-es-modelo-721","quien-debe-presentar-modelo-721","como-funciona-herramienta-721","exchanges-extranjeros-modelo-721","faq-modelo-721-criptomonedas"):
         assert s.count(f'id="{anchor}"')==1
-    assert s.count('class="apple-faq-item"')==6
-    assert s.count('class="exchanges-logo"')==7
+    assert s.count('class="apple-faq-item"')==9
+    assert s.count('class="exchanges-logo"')==9
     assert s.count('class="apple-catalog-card"')==16
     assert "50.000 €" in s and "20.000 €" in s
     assert 'no presenta el Modelo 721 ante la AEAT' in s
-    assert re.search(r'<a\b(?=[^>]*href="/signup/")(?=[^>]*class="[^"]*apple-button)[^>]*>Crear cuenta',s)
+    hero = s.split('class="how-intro"',1)[1].split('</section>',1)[0]
+    assert 'Crear cuenta' not in hero and 'how-micro' not in hero
     assert re.search(r'<a\b[^>]*href="/como-funciona"[^>]*>Cómo funciona',s)
     assert 'href="/exchanges"' in s
     assert 'src="/static/landing_apple.js"' in s
     schema=json.loads(re.search(r'<script type="application/ld\+json">([\s\S]*?)</script>',s).group(1))
     assert any(x.get("@type")=="FAQPage" for x in schema["@graph"])
+
+    assert "Variación superior al 20 %" not in s
+    assert "Bybit" not in s and "KuCoin" not in s
+    assert "31 de marzo de 2027" in s
+    assert "XML" in s and "no genera ficheros XML" not in s
+    faq = next(x for x in schema["@graph"] if x["@type"] == "FAQPage")
+    from html import unescape
+    visible = [(unescape(q), unescape(a)) for q,a in re.findall(
+        r'<details class="apple-faq-item"><summary>(.*?)</summary><div class="apple-faq-answer"><p>(.*?)</p></div></details>', s)]
+    assert visible == [(x["name"],x["acceptedAnswer"]["text"]) for x in faq["mainEntity"]]
+    logos = set(re.findall(r'<span class="exchanges-logo"><img src="/static/images/[^"]+"[^>]*></span><h3>(.*?)</h3>',s))
+    assert logos == {"Binance","Bitget","Bitvavo","Coinbase","Crypto.com","Kraken","MEXC","Nexo","Uphold"}
