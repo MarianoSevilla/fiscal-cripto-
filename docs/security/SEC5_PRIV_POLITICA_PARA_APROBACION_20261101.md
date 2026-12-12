@@ -54,6 +54,7 @@ La decisión aprobada el 02/11/2026 cubría únicamente las 17 tablas entonces i
 | `credit_stripe_event_receipts` | Deduplificación y evidencia de eventos Stripe | Revisar junto con la compra vinculada y el fin de reintentos | No borrar operaciones abiertas o disputadas |
 | `credit_analyses` | Metadatos vinculables del análisis, huella y corrección | Revisar al resolver soporte, corrección de 30 días y acceso al resultado | No contiene CSV original; no hay purga automatizada ni criterio aprobado |
 | `credit_report_artifacts` | PDF fiscal cifrado para descarga del titular | Vencimiento técnico de 365 días; revisión de su ejecución efectiva | Limpieza oportunista, no programada; cifrado AES-GCM no equivale a supresión |
+| `credit_support_resolutions` | Evidencia del ajuste de créditos, vinculada al análisis, con operador, motivo y fecha | Revisar junto al análisis y sus movimientos cuando se cierre la incidencia | Acceso restringido. Sin purga automática ni plazo de supresión aprobado |
 
 ### Plazos aplicables fuera del reloj de revisión
 
