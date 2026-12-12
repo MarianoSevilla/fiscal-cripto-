@@ -107,12 +107,17 @@ def run_binance_guide_apple(origin, cookie_name, cookie_value):
                         width, "heading alignment", badge_left, title_left
                     )
 
-                    # Preserve editorial components and four CTAs to the same FIFO tool.
+                    # Preserve editorial components and four existing CTAs and one editorial link to the same FIFO tool.
                     assert page.locator(".steps-list > li").count() == 6
                     assert page.locator(".files-table tbody tr").count() == 4
                     assert page.locator(".error-card").count() == 3
                     assert page.locator(".faq-item").count() == 6
-                    assert page.locator('a[href="/binance"]').count() == 4
+                    assert page.locator('a[href="/binance"]').count() == 5
+                    assert page.locator("#informe-fiscal-binance").is_visible()
+                    assert page.locator('#informe-fiscal-binance a[href="/metodo-fifo-criptomonedas"]').count() == 1
+                    assert page.locator('#informe-fiscal-binance a[href*="a6090319c5e3442ba652b797b939d5ed"]').count() == 1
+                    assert page.locator('#informe-fiscal-binance time[datetime="2026-12-12"]').count() == 1
+                    assert kinds["Article"]["dateModified"] == "2026-12-12"
                     assert page.locator(
                         '.cta-final a[href="/asesoramiento-fiscal-criptomonedas"]'
                     ).count() == 1
