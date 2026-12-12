@@ -479,6 +479,16 @@ with app.app_context():
     assert CreditLedgerEntry.query.filter_by(user_id=owner_id, entry_type="reserve").count() == 8
     assert CreditLedgerEntry.query.filter_by(user_id=owner_id, entry_type="settle").count() == 4
     assert CreditLedgerEntry.query.filter_by(user_id=owner_id, entry_type="release").count() == 4
+# Support can release the proven failed reservation after the worker crash.
+from credit_support import resolve_analysis
+with app.app_context():
+    decision = dict(analysis_id=unknown_id, user_id=other_id, action="release",
+                    operator="qa-support", reason="PDF worker exited before any settlement")
+    assert resolve_analysis(**decision) == (50, True)
+    assert resolve_analysis(**decision) == (50, False)
+    assert balance(other_id) == {"available": 230, "reserved": 0, "frozen": False}
+    assert CreditLedgerEntry.query.filter_by(reference_id=unknown_id,
+                                               entry_type="support_release").count() == 1
 print("CREDITS_REAL_FLASK_FIFO_PG18: PASS synthetic-webhook definitive provisional error recovery concurrency crash-cuts downloads")
 """
 

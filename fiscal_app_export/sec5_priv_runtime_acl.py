@@ -15,7 +15,7 @@ EXPECTED_ORM_TABLES = frozenset({
     "advisory_audit_log", "advisory_internal_notes", "communication_campaigns",
     "communication_deliveries", "contactos", "credit_analyses",
     "credit_ledger_entries", "credit_purchases", "credit_report_artifacts",
-    "credit_stripe_event_receipts", "credit_wallets", "fifo_reports",
+    "credit_stripe_event_receipts", "credit_support_resolutions", "credit_wallets", "fifo_reports",
     "fiscal_advisory_files", "fiscal_advisory_requests",
     "fiscal_advisory_status_history", "incidents", "processing_errors",
     "resource_requests", "resources", "s01_stripe_checkout_attempts",

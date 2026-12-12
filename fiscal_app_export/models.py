@@ -496,6 +496,18 @@ class CreditAnalysis(db.Model):
     correction_expires_at = db.Column(db.DateTime, nullable=False)
 
 
+class CreditSupportResolution(db.Model):
+    """Immutable support decision recorded alongside the credit movement."""
+    __tablename__ = "credit_support_resolutions"
+
+    analysis_id = db.Column(db.String(36), db.ForeignKey("credit_analyses.id", ondelete="RESTRICT"), primary_key=True)
+    action = db.Column(db.String(16), nullable=False)
+    operator = db.Column(db.String(100), nullable=False)
+    reason = db.Column(db.String(500), nullable=False)
+    credits = db.Column(db.Integer, nullable=False)
+    created_at = db.Column(db.DateTime, nullable=False, default=datetime.utcnow)
+
+
 class CreditReportArtifact(db.Model):
     """Encrypted report bytes for repeat downloads during the retention window."""
     __tablename__ = "credit_report_artifacts"

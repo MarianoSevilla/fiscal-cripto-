@@ -20,6 +20,7 @@ from models import (
     FiscalAdvisoryRequest, S01StripeCheckoutAttempt, S01StripeEventReceipt,
     S01StripeNotificationOutbox, CreditWallet, CreditLedgerEntry,
     CreditPurchase, CreditStripeEventReceipt, CreditAnalysis, CreditReportArtifact,
+    CreditSupportResolution,
 )
 from privacy_scope_probe import (
     MODELS, SUBJECT_FIELDS, ACTOR_FIELDS, EMAIL_CANDIDATES,
@@ -101,6 +102,8 @@ def test_probe_only_counts_and_does_not_cross_accounts_or_mutate(synthetic_datab
         CreditStripeEventReceipt(stripe_event_id="evt_scope_a",
                                  purchase_id="scope-purchase-a",
                                  event_type="checkout.session.completed"),
+        CreditSupportResolution(analysis_id="scope-analysis-a", action="release",
+                                operator="fixture", reason="Synthetic evidence", credits=0),
         CreditReportArtifact(analysis_id="scope-analysis-a", ciphertext=b"synthetic",
                              key_version="aes256gcm-v1",
                              expires_at=datetime.utcnow()),
@@ -160,6 +163,7 @@ def test_probe_only_counts_and_does_not_cross_accounts_or_mutate(synthetic_datab
     assert scope["verified_subject_refs"]["credit_analyses.user_id"] == 1
     assert scope["indirect_case_refs"]["credit_stripe_event_receipts"] == 1
     assert scope["indirect_case_refs"]["credit_report_artifacts"] == 1
+    assert scope["indirect_case_refs"]["credit_support_resolutions"] == 1
     assert not scope["delete_permitted"]
     assert not scope["blocking_proven"]
     assert not scope["external_systems_checked"]

@@ -2,7 +2,7 @@
 
 **Estado:** especificación de revisión; no aprobada para ejecutar. **Fecha:** 28/10/2026.
 **Fuentes:** `SEC5_PRIV_011_013_RETENTION_MATRIX.md`, `SEC5_PRIV_011_013_DECISION_PROPOSAL.md` y `fiscal_app_export/models.py`.
-**Alcance:** solo criterios verificables de diseño para las 23 tablas ORM del corte actual. Ninguna migración, purga, despliegue, cambio de permisos ni acceso a datos reales.
+**Alcance:** solo criterios verificables de diseño para las 24 tablas ORM del corte actual. Ninguna migración, purga, despliegue, cambio de permisos ni acceso a datos reales.
 
 ## 1. Decisión de arquitectura mínima
 
@@ -13,7 +13,7 @@ Separar tres operaciones que no son equivalentes:
 
 **No introducir un job automático ni cambios de esquema hasta demostrar las condiciones siguientes.** Los umbrales 30/90/180 días son *revisiones candidatas*, no fechas de borrado ni plazos impuestos por ley.
 
-## 2. Decisiones por conjunto (cobertura de las 23 tablas)
+## 2. Decisiones por conjunto (cobertura de las 24 tablas)
 
 | Tabla | Evento que debe acreditarse | Revisión / destino propuesto | Puerta de seguridad |
 |---|---|---|---|
@@ -40,6 +40,7 @@ Separar tres operaciones que no son equivalentes:
 | `credit_stripe_event_receipts` | Evento de pago o reembolso recibido | Mantener con la evidencia de la compra y sus necesidades de deduplicación | No purgar operaciones abiertas, inciertas o disputadas |
 | `credit_analyses` | Análisis completado, corrección o soporte | Revisar junto al expediente y sus vínculos; no hay purga automatizada | Exchange, ejercicio, filas y huella siguen siendo metadatos vinculables; no contiene CSV original |
 | `credit_report_artifacts` | PDF adquirido, creado y vencido | Vencimiento configurado a 365 días; eliminación actualmente oportunista al almacenar/solicitar, no programada | PDF fiscal cifrado AES-GCM y descarga del titular; verificar la purga antes de declarar eliminación efectiva |
+| `credit_support_resolutions` | Resolución manual de una incidencia de créditos | Revisar junto al análisis y a los movimientos de saldo. Conservar evidencia de incidencias abiertas o disputadas | Contiene operador y motivo. Acceso restringido y sin purga automática |
 
 ## 3. Reglas obligatorias antes de implementar
 
@@ -60,7 +61,7 @@ La conservación de la prueba de oposición o de un consentimiento válido requi
 
 ## 4. Pruebas de aceptación antes de autorizar ejecución
 
-1. **Cobertura:** inventario ORM y esquema PostgreSQL desechable concuerdan; las 23 tablas actuales se clasifican y cualquier tabla nueva falla la regresión documental.
+1. **Cobertura:** inventario ORM y esquema PostgreSQL desechable concuerdan; las 24 tablas actuales se clasifican y cualquier tabla nueva falla la regresión documental.
 2. **Aislamiento:** eliminación solicitada por A jamás modifica filas, ficheros ni referencias de B; emails coincidentes/ambiguos exigen revisión.
 3. **Bloqueo:** registros bloqueados no aparecen en vista de usuario, búsquedas internas corrientes, campañas, exportaciones ni tareas normales; solo acceso excepcional autorizado queda auditado.
 4. **Integridad:** ningún proceso borra pagos no conciliados, solicitudes abiertas, información imprescindible para una descarga adquirida ni evidencia de disputas/reembolsos.

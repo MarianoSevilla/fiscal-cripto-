@@ -249,3 +249,90 @@ def test_active_execution_lock_prevents_recovery_mutation(ctx):
         assert balance(ctx) == {"available": 60, "reserved": 50, "frozen": False}
     finally:
         active_lock.release()
+
+
+def _support(user_id, analysis, action):
+    from credit_support import resolve_analysis
+    return resolve_analysis(
+        user_id=user_id, analysis_id=analysis.id, action=action,
+        operator="support-test", reason="Caso sintético de entrega fallida",
+    )
+
+
+def test_support_returns_confirmed_charge_once(ctx):
+    from models import CreditSupportResolution
+    _buy(ctx)
+    analysis = _reserve(ctx, credits=50)
+    lock = _start(ctx, analysis)
+    try:
+        settle_analysis(analysis_id=analysis.id, user_id=ctx, execution_lock=lock,
+                        result_type="provisional")
+        with pytest.raises(CreditError, match="en ejecución"):
+            _support(ctx, analysis, "reimburse")
+    finally:
+        lock.release()
+
+    assert balance(ctx)["available"] == 60
+    assert _support(ctx, analysis, "reimburse") == (50, True)
+    assert _support(ctx, analysis, "reimburse") == (50, False)
+    assert balance(ctx) == {"available": 110, "reserved": 0, "frozen": False}
+    assert analysis.charged_credits == 50
+    assert CreditLedgerEntry.query.filter_by(entry_type="support_reimburse").count() == 1
+    resolution = db.session.get(CreditSupportResolution, analysis.id)
+    assert resolution.operator == "support-test"
+    assert resolution.reason == "Caso sintético de entrega fallida"
+    with pytest.raises(CreditError, match="diferente"):
+        _support(ctx, analysis, "release")
+
+
+def test_support_releases_uncertain_reserve_and_keeps_other_blocks(ctx):
+    from credit_ledger import flag_refund_for_review
+    _buy(ctx)
+    first = _reserve(ctx, credits=20)
+    from credit_ledger import reserve_analysis
+    second = reserve_analysis(
+        user_id=ctx, idempotency_key=str(uuid4()), exchange="binance",
+        fiscal_years="2024", csv_rows=442, file_count=1,
+        file_fingerprint=hashlib.sha256(b"another synthetic file").hexdigest(), max_credits=30,
+    )
+    assert flag_refund_for_review(event_id="evt_test_refund", payment_intent_id="pi_synthetic_1")
+    assert quarantine_unknown_analysis(analysis_id=first.id, user_id=ctx)
+    assert quarantine_unknown_analysis(analysis_id=second.id, user_id=ctx)
+    assert _support(ctx, first, "release") == (20, True)
+    assert balance(ctx) == {"available": 80, "reserved": 30, "frozen": True}
+    assert _support(ctx, second, "release") == (30, True)
+    assert balance(ctx) == {"available": 110, "reserved": 0, "frozen": True}
+    assert _support(ctx, second, "release") == (30, False)
+
+
+def test_support_unfreezes_after_last_uncertain_reservation(ctx):
+    _buy(ctx)
+    analysis = _reserve(ctx, credits=50)
+    assert quarantine_unknown_analysis(analysis_id=analysis.id, user_id=ctx)
+    with pytest.raises(CreditError, match="cargo confirmado"):
+        _support(ctx, analysis, "reimburse")
+    assert balance(ctx) == {"available": 60, "reserved": 50, "frozen": True}
+    assert _support(ctx, analysis, "release") == (50, True)
+    assert balance(ctx) == {"available": 110, "reserved": 0, "frozen": False}
+    assert _reserve(ctx, credits=1).status == "reserved"
+
+
+def test_support_keeps_confirmed_downloadable_report(ctx):
+    from models import CreditReportArtifact
+    _buy(ctx)
+    analysis = _reserve(ctx, credits=50)
+    lock = _start(ctx, analysis)
+    try:
+        settle_analysis(analysis_id=analysis.id, user_id=ctx, execution_lock=lock,
+                        result_type="definitive")
+    finally:
+        lock.release()
+    db.session.add(CreditReportArtifact(
+        analysis_id=analysis.id, ciphertext=b"synthetic report", key_version="test",
+        expires_at=datetime.utcnow() + timedelta(days=1),
+    ))
+    db.session.commit()
+    with pytest.raises(CreditError, match="informe conservado"):
+        _support(ctx, analysis, "reimburse")
+    assert balance(ctx)["available"] == 60
+    assert analysis.status == "consumed"

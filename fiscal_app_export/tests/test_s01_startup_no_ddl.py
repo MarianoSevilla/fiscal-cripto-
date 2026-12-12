@@ -40,7 +40,7 @@ def test_startup_gate_remains_readonly_and_accepts_only_known_transition_heads()
     assert 'POST_CREDITS_HEAD = "b4c5d6e7f8a9"' in source
     assert "pre-credit schema contains partial credit tables" in source
     assert "database revision is not an approved transition state" in source
-    assert "EXPECTED_GRAPH_HEAD = \"b4c5d6e7f8a9\"" in source
+    assert "EXPECTED_GRAPH_HEAD = \"c5d6e7f8a9b0\"" in source
     assert "credits_mvp.down_revision != PRE_CREDITS_HEAD" in source
     assert "post_credits.down_revision != CREDITS_MVP_HEAD" in source
     assert "SET TRANSACTION READ ONLY" in source
