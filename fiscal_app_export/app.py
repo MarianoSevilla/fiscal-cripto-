@@ -232,10 +232,14 @@ if not _db_url.startswith("sqlite"):
     _engine_opts["connect_args"] = {"connect_timeout": 5}
 app.config["SQLALCHEMY_ENGINE_OPTIONS"] = _engine_opts
 
-# FIFO credits remain unavailable unless explicitly enabled in test mode.
-# In particular, a live Stripe key can never satisfy the pilot's mode gate.
+# Credits and live sales are independent explicit opt-ins.
 app.config["CREDITS_ENABLED"] = os.environ.get("FIFO_CREDITS_ENABLED", "false").lower() == "true"
 app.config["CREDITS_TEST_MODE"] = os.environ.get("FIFO_CREDITS_TEST_MODE", "false").lower() == "true"
+app.config["CREDITS_LIVE_ENABLED"] = os.environ.get("FIFO_CREDITS_LIVE_ENABLED", "false").lower() == "true"
+app.config["CREDITS_SALES_PAUSED"] = os.environ.get("FIFO_CREDITS_SALES_PAUSED", "false").lower() == "true"
+app.config["CREDITS_LIVE_ENV"] = os.environ.get("RAILWAY_ENVIRONMENT_ID") == "912b2cae-38a8-4900-a2d0-13f85e749971"
+app.config["STRIPE_CREDITS_LIVE_SECRET"] = os.environ.get("STRIPE_CREDITS_LIVE_SECRET", "")
+app.config["STRIPE_CREDITS_LIVE_WEBHOOK_SECRET"] = os.environ.get("STRIPE_CREDITS_LIVE_WEBHOOK_SECRET", "")
 app.config["STRIPE_CREDITS_TEST_SECRET"] = os.environ.get("STRIPE_CREDITS_TEST_SECRET", "")
 app.config["STRIPE_CREDITS_TEST_WEBHOOK_SECRET"] = os.environ.get("STRIPE_CREDITS_TEST_WEBHOOK_SECRET", "")
 app.config["FIFO_CREDITS_REPORT_KEY"] = os.environ.get("FIFO_CREDITS_REPORT_KEY", "")
@@ -260,7 +264,7 @@ migrate = Migrate(app, db)
 # ── BLUEPRINTS ────────────────────────────────
 from communications import comms_bp          # noqa: E402
 app.register_blueprint(comms_bp)
-from credits_routes import credits_bp, register_analysis_hooks  # noqa: E402
+from credits_routes import credits_bp, register_analysis_hooks, credits_checkout_mode  # noqa: E402
 app.register_blueprint(credits_bp)
 register_analysis_hooks(app)
 from credit_support import register_credit_support_cli  # noqa: E402
@@ -5246,7 +5250,7 @@ def me():
     if not current_user.is_authenticated:
         return jsonify({"user": None})
     return jsonify({"user": {
-        "credits_pilot":  bool(app.config.get("CREDITS_ENABLED") and app.config.get("CREDITS_TEST_MODE")),
+        "credits_pilot":  credits_checkout_mode() is not None,
         "email":          current_user.email,
         "full_name":      current_user.full_name or "",
         "nif":            current_user.nif or "",

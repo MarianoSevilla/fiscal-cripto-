@@ -670,6 +670,8 @@
   // La misma puerta de configuración del servidor evita llamadas de estado
   // al piloto cuando está desactivado. El recorrido FIFO gratuito no cambia.
   const creditsPilotEnabled = {{ credits_pilot_enabled | tojson }};
+  const creditsPaymentMode = {{ credits_payment_mode | tojson }};
+  const creditsSalesPaused = {{ credits_sales_paused | tojson }};
   const CSV_DIAG_ENABLED = {{ 'true' if csv_diag_allowed else 'false' }};
   let failedDiagnosticFiles = [];
   let tokenPdfFifo = null;
@@ -2110,10 +2112,13 @@
       return null;
     }
     if (quote.balance.available < quote.max_credits) {
+      if (creditsSalesPaused) throw new Error('Las compras de créditos están temporalmente pausadas.');
       const choice = window.prompt(
         `Saldo insuficiente: tienes ${quote.balance.available} créditos y este análisis puede consumir hasta ${quote.max_credits}.\n` +
         'Paquetes disponibles: 1 Básico (110 créditos, 15,90 €), 2 Estándar (230, 29,90 €), 3 Avanzado (460, 49,90 €).\n' +
-        'Escribe 1, 2 o 3 para abrir el Checkout de prueba. No hay cobros reales.'
+        (creditsPaymentMode === 'live'
+          ? 'Escribe 1, 2 o 3 para continuar al pago en Stripe.'
+          : 'Escribe 1, 2 o 3 para abrir el Checkout de prueba. No hay cobros reales.')
       );
       const packageKey = ({ '1': 'basic', '2': 'standard', '3': 'advanced' })[choice];
       if (!packageKey) return null;

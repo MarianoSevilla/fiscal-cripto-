@@ -432,7 +432,7 @@ def test_http_checkout_uses_fixed_test_price_and_signed_webhook_grants_once(web,
     class Sessions:
         def create(self, params, options):
             captured.append((params, options))
-            return SimpleNamespace(id="cs_test_http_session", url="https://checkout.stripe.com/test")
+            return SimpleNamespace(id="cs_test_http_session", livemode=False, url="https://checkout.stripe.com/test")
     class FakeClient:
         def __init__(self, secret):
             assert secret.startswith("sk_test_")
@@ -478,3 +478,70 @@ def test_http_checkout_uses_fixed_test_price_and_signed_webhook_grants_once(web,
                          content_type="application/json")
     assert replay.status_code == 200 and replay.json["handled"] is False
     assert client.get("/api/credits/status").json["balance"]["available"] == 690
+
+
+def test_live_checkout_needs_explicit_flags_and_preserves_delivery_during_pause(web, monkeypatch):
+    from types import SimpleNamespace
+    import stripe
+
+    app, (user_id, _) = web
+    app.config.update(
+        CREDITS_TEST_MODE=False,
+        CREDITS_LIVE_ENV=True,
+        STRIPE_CREDITS_LIVE_SECRET="rk_live_" + "synthetic",
+        STRIPE_CREDITS_LIVE_WEBHOOK_SECRET="whsec_synthetic_live",
+    )
+    client = app.test_client()
+    _login(client, user_id)
+    csrf = client.get("/api/credits/csrf").json["csrf_token"]
+    headers = {"X-Credits-CSRF": csrf, "Idempotency-Key": str(uuid4())}
+    path = "/api/credits/purchases/basic"
+
+    def fake_checkout(secret):
+        assert secret == app.config["STRIPE_CREDITS_LIVE_SECRET"]
+        sessions = SimpleNamespace(create=lambda params, options: SimpleNamespace(
+            id="cs_live_synthetic", livemode=True, url="https://checkout.stripe.com/synthetic",
+        ))
+        return SimpleNamespace(v1=SimpleNamespace(checkout=SimpleNamespace(sessions=sessions)))
+
+    monkeypatch.setattr(stripe, "StripeClient", fake_checkout)
+    assert client.post(path, headers=headers).status_code == 404
+    app.config.update(CREDITS_LIVE_ENABLED=True, CREDITS_TEST_MODE=True)
+    assert client.post(path, headers=headers).status_code == 404
+    app.config.update(CREDITS_TEST_MODE=False, CREDITS_LIVE_ENV=False)
+    assert client.post(path, headers=headers).status_code == 404
+    app.config["CREDITS_LIVE_ENV"] = True
+
+    before = client.get("/api/credits/status").json["balance"]["available"]
+    created = client.post(path, headers=headers)
+    assert created.status_code == 201
+    app.config["CREDITS_SALES_PAUSED"] = True
+    assert client.post(path, headers=headers).status_code == 404
+    event = {"id": "evt_live_synthetic", "livemode": True,
+             "type": "checkout.session.completed", "data": {"object": {
+                 "id": "cs_live_synthetic", "livemode": True, "mode": "payment",
+                 "status": "complete", "payment_status": "paid",
+                 "amount_total": 1590, "currency": "eur",
+                 "payment_intent": "pi_live_synthetic",
+                 "metadata": {"credits_purchase_id": created.json["purchase_id"]},
+             }}}
+
+    def deliver(secret, *, path="/api/webhooks/stripe-credits-live"):
+        payload = json.dumps(event).encode()
+        timestamp = int(time.time())
+        signature = hmac.new(secret.encode(), str(timestamp).encode() + b"." + payload,
+                             hashlib.sha256).hexdigest()
+        return client.post(path, data=payload, content_type="application/json",
+                           headers={"Stripe-Signature": f"t={timestamp},v1={signature}"})
+
+    test_secret = app.config["STRIPE_CREDITS_TEST_WEBHOOK_SECRET"]
+    live_secret = app.config["STRIPE_CREDITS_LIVE_WEBHOOK_SECRET"]
+    assert deliver(test_secret).status_code == 400
+    assert deliver(live_secret, path="/api/webhooks/stripe-credits-test").status_code == 404
+    event["livemode"] = False
+    assert deliver(live_secret).status_code == 400
+    event["livemode"] = True
+    assert client.get("/api/credits/status").json["balance"]["available"] == before
+    assert deliver(live_secret).json["handled"] is True
+    assert deliver(live_secret).json["handled"] is False
+    assert client.get("/api/credits/status").json["balance"]["available"] == before + 110

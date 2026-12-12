@@ -5,6 +5,7 @@ import secrets
 import tempfile
 from datetime import datetime
 from uuid import UUID
+from urllib.parse import urlsplit
 from sqlalchemy import text
 
 from flask import Blueprint, current_app, jsonify, request, session, g
@@ -14,12 +15,13 @@ from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 from credit_file_quote import inspect_credit_uploads
 from credit_ledger import (
     CreditError, balance, create_purchase, reserve_analysis, attach_checkout_session,
+    checkout_session_matches_mode,
     begin_analysis, release_analysis, release_processing_analysis,
     settle_analysis, recover_analysis, quarantine_unknown_analysis,
 )
 from credit_execution import try_acquire_analysis_lock
 from credit_pricing import PACKAGES, quote_analysis
-from credits_stripe import checkout_session_params, process_signed_test_event
+from credits_stripe import checkout_session_params, process_signed_checkout_event
 from credit_artifacts import load_artifact, store_artifact, _key as _artifact_key
 from models import db, CreditPurchase, CreditAnalysis
 from models import CreditReportArtifact
@@ -29,37 +31,70 @@ _CSRF_SESSION_KEY = "credits_csrf_v1"
 CREDITS_EXECUTION_HEAD = "b4c5d6e7f8a9"
 
 
-def _pilot_ready() -> bool:
-    secret = (current_app.config.get("STRIPE_CREDITS_TEST_SECRET") or "").strip()
-    try:
-        _artifact_key(current_app.config.get("FIFO_CREDITS_REPORT_KEY"))
-        key_ok = True
-    except ValueError:
-        key_ok = False
-    configured = bool(current_app.config.get("CREDITS_ENABLED")
-                       and current_app.config.get("CREDITS_TEST_MODE")
-                       and secret.startswith("sk_test_") and key_ok
-                       and (current_app.config.get("STRIPE_CREDITS_TEST_WEBHOOK_SECRET") or "").strip().startswith("whsec_"))
-    if not configured:
-        return False
-    # The recovery migration is required before any credit endpoint can be
-    # enabled. Test-only SQLite fixtures model the latest ORM schema directly.
+CREDITS_SUPPORT_HEAD = "c5d6e7f8a9b0"
+
+
+def _live_environment() -> bool:
+    return (current_app.config.get("CREDITS_LIVE_ENV") is True
+            and current_app.config.get("APP_BASE_URL") in {
+                "https://marianosevilla.com", "https://www.marianosevilla.com",
+            })
+
+
+def credits_checkout_mode() -> str | None:
+    config = current_app.config
+    if not config.get("CREDITS_ENABLED"):
+        return None
+    if config.get("CREDITS_TEST_MODE") and not config.get("CREDITS_LIVE_ENABLED"):
+        return "test"
+    if (config.get("CREDITS_LIVE_ENABLED") and not config.get("CREDITS_TEST_MODE")
+            and _live_environment()):
+        return "live"
+    return None
+
+
+def _provider_config(mode: str) -> tuple[str, str]:
+    prefix = f"STRIPE_CREDITS_{mode.upper()}"
+    return tuple((current_app.config.get(prefix + suffix) or "").strip()
+                 for suffix in ("_SECRET", "_WEBHOOK_SECRET"))
+
+
+def _credits_schema_ready(*, live: bool) -> bool:
+    # Only isolated Flask tests can stand in for the fully migrated schema.
     if current_app.testing and db.engine.dialect.name == "sqlite":
         return True
     try:
         revisions = db.session.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalars().all()
-        return revisions in ([CREDITS_EXECUTION_HEAD], ["c5d6e7f8a9b0"])
+        return revisions == [CREDITS_SUPPORT_HEAD] or (not live and revisions == [CREDITS_EXECUTION_HEAD])
     except Exception:
         db.session.rollback()
         return False
 
 
+def _pilot_ready() -> bool:
+    mode = credits_checkout_mode()
+    if mode is None:
+        return False
+    secret, signing_secret = _provider_config(mode)
+    key_prefixes = ("rk_live_",) if mode == "live" else ("sk_test_", "rk_test_")
+    if not secret.startswith(key_prefixes) or not signing_secret.startswith("whsec_"):
+        return False
+    try:
+        _artifact_key(current_app.config.get("FIFO_CREDITS_REPORT_KEY"))
+    except ValueError:
+        return False
+    return _credits_schema_ready(live=mode == "live")
+
+
 @credits_bp.app_context_processor
 def _credits_template_context():
     """Render the same server-side readiness gate used by the API boundary."""
-    return {"credits_pilot_enabled": _pilot_ready()}
+    ready = _pilot_ready()
+    return {"credits_pilot_enabled": ready,
+            "credits_payment_mode": credits_checkout_mode() if ready else None,
+            "credits_sales_paused": bool(current_app.config.get("CREDITS_SALES_PAUSED"))}
 
 
 def _csrf_ok() -> bool:
@@ -533,7 +568,7 @@ def download_acquired_report(analysis_id):
 @credits_bp.post("/api/credits/purchases/<package_key>")
 @login_required
 def purchase(package_key):
-    if not _pilot_ready():
+    if current_app.config.get("CREDITS_SALES_PAUSED") or not _pilot_ready():
         return jsonify({"error": "Las compras de créditos están desactivadas."}), 404
     if not _csrf_ok():
         return jsonify({"error": "Autorización de sesión caducada. Recarga la página."}), 403
@@ -542,41 +577,64 @@ def purchase(package_key):
         UUID(idem)
     except (ValueError, TypeError):
         return jsonify({"error": "Clave de compra no válida."}), 400
+    mode = credits_checkout_mode()
+    livemode = mode == "live"
     try:
+        if balance(current_user.id)["frozen"]:
+            raise CreditError("El saldo está temporalmente bloqueado para revisión.")
         purchase_row = create_purchase(user_id=current_user.id, package_key=package_key,
                                        idempotency_key=idem)
         import stripe
-        client = stripe.StripeClient(current_app.config["STRIPE_CREDITS_TEST_SECRET"])
+        if (purchase_row.status != "pending" or (purchase_row.checkout_session_id
+                and not checkout_session_matches_mode(purchase_row.checkout_session_id, livemode=livemode))):
+            raise CreditError("La compra no está pendiente en el modo de pago actual.")
+        secret, _ = _provider_config(mode)
+        client = stripe.StripeClient(secret)
         params = checkout_session_params(purchase=purchase_row,
                                          base_url=current_app.config["APP_BASE_URL"])
         checkout = client.v1.checkout.sessions.create(
             params, options={"idempotency_key": "credits-checkout-v1-" + purchase_row.id}
         )
-        if not str(checkout.id).startswith("cs_test_") or not str(checkout.url).startswith("https://"):
-            raise CreditError("Stripe no devolvió una sesión de pago de prueba válida.")
-        attach_checkout_session(purchase_id=purchase_row.id, session_id=checkout.id)
+        destination = urlsplit(checkout.url or "")
+        if (checkout.livemode is not livemode
+                or not checkout_session_matches_mode(checkout.id, livemode=livemode)
+                or destination.scheme != "https" or destination.netloc != "checkout.stripe.com"):
+            raise CreditError("Stripe no devolvió una sesión de pago válida.")
+        attach_checkout_session(purchase_id=purchase_row.id, session_id=checkout.id, livemode=livemode)
         return jsonify({"checkout_url": checkout.url, "purchase_id": purchase_row.id}), 201
     except CreditError as exc:
         db.session.rollback()
         return jsonify({"error": str(exc)}), 400
     except Exception as exc:
         db.session.rollback()
-        current_app.logger.warning("[CREDITS_CHECKOUT] test checkout unavailable type=%s", type(exc).__name__)
-        return jsonify({"error": "No se ha podido preparar el pago de prueba. No se han concedido créditos."}), 503
+        current_app.logger.warning("[CREDITS_CHECKOUT] checkout unavailable type=%s", type(exc).__name__)
+        return jsonify({"error": "No se ha podido preparar el pago. No se han concedido créditos."}), 503
 
 
 @credits_bp.post("/api/webhooks/stripe-credits-test")
 def test_webhook():
-    if not _pilot_ready():
+    if credits_checkout_mode() != "test" or not _pilot_ready():
         return jsonify({"error": "Webhook de créditos desactivado."}), 404
-    secret = (current_app.config.get("STRIPE_CREDITS_TEST_WEBHOOK_SECRET") or "").strip()
+    return _stripe_webhook("test")
+
+
+@credits_bp.post("/api/webhooks/stripe-credits-live")
+def live_webhook():
+    # Keep accepting signed payments for already-open sessions when sales pause.
+    if not _live_environment() or not _credits_schema_ready(live=True):
+        return jsonify({"error": "Webhook de créditos desactivado."}), 404
+    return _stripe_webhook("live")
+
+
+def _stripe_webhook(mode: str):
+    _, secret = _provider_config(mode)
     if not secret.startswith("whsec_"):
-        return jsonify({"error": "Webhook no configurado."}), 503
+        return jsonify({"error": "Webhook de créditos desactivado."}), 404
     try:
-        handled = process_signed_test_event(
+        handled = process_signed_checkout_event(
             stripe_module=__import__("stripe"), payload=request.get_data(cache=False),
             signature=request.headers.get("Stripe-Signature", ""),
-            webhook_secret=secret,
+            webhook_secret=secret, livemode=mode == "live",
         )
     except CreditError:
         db.session.rollback()

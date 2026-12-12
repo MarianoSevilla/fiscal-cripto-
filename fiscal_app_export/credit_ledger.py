@@ -23,7 +23,7 @@ class CreditError(ValueError):
     pass
 
 
-def _wallet_for_update(user_id: int) -> CreditWallet:
+def _wallet_for_update(user_id: int, *, allow_frozen: bool = False) -> CreditWallet:
     wallet = db.session.execute(
         select(CreditWallet).where(CreditWallet.user_id == user_id).with_for_update()
     ).scalar_one_or_none()
@@ -37,7 +37,7 @@ def _wallet_for_update(user_id: int) -> CreditWallet:
         wallet = db.session.execute(
             select(CreditWallet).where(CreditWallet.user_id == user_id).with_for_update()
         ).scalar_one()
-    if wallet.frozen:
+    if wallet.frozen and not allow_frozen:
         raise CreditError("El saldo está temporalmente bloqueado para revisión.")
     return wallet
 
@@ -88,9 +88,14 @@ def create_purchase(*, user_id: int, package_key: str, purchase_id: str | None =
         raise
 
 
-def attach_checkout_session(*, purchase_id: str, session_id: str) -> CreditPurchase:
-    if not session_id.startswith("cs_test_"):
-        raise CreditError("Solo se admite una sesión Checkout de prueba.")
+def checkout_session_matches_mode(session_id: str, *, livemode: bool) -> bool:
+    prefix = "cs_live_" if livemode else "cs_test_"
+    return isinstance(session_id, str) and session_id.startswith(prefix) and len(session_id) > len(prefix)
+
+
+def attach_checkout_session(*, purchase_id: str, session_id: str, livemode: bool = False) -> CreditPurchase:
+    if not checkout_session_matches_mode(session_id, livemode=livemode):
+        raise CreditError("La sesión de Checkout no coincide con el modo de pago.")
     purchase = db.session.execute(
         select(CreditPurchase).where(CreditPurchase.id == purchase_id).with_for_update()
     ).scalar_one_or_none()
@@ -103,25 +108,28 @@ def attach_checkout_session(*, purchase_id: str, session_id: str) -> CreditPurch
     return purchase
 
 
-def confirm_test_payment(*, purchase_id: str, event_id: str, session_id: str,
-                         payment_intent_id: str, amount_cents: int,
-                         currency: str, livemode: bool) -> bool:
-    """Grant once for a caller-verified test-mode checkout.session.completed."""
-    if livemode is not False:
-        raise CreditError("Este piloto solo admite eventos de Stripe en modo test.")
+def confirm_checkout_payment(*, purchase_id: str, event_id: str, session_id: str,
+                             payment_intent_id: str, amount_cents: int, currency: str,
+                             livemode: bool) -> bool:
+    """Grant once for a verified, paid Checkout session in the caller's mode."""
     purchase = db.session.execute(
         select(CreditPurchase).where(CreditPurchase.id == purchase_id).with_for_update()
     ).scalar_one_or_none()
     if purchase is None:
         raise CreditError("Compra no encontrada.")
-    if purchase.status == "paid":
-        return False
-    if (purchase.status != "pending" or amount_cents != purchase.amount_cents
-            or currency != purchase.currency or not session_id.startswith("cs_test_")
+    if (amount_cents != purchase.amount_cents or currency != purchase.currency
+            or not checkout_session_matches_mode(session_id, livemode=livemode)
             or purchase.checkout_session_id != session_id
             or not payment_intent_id.startswith("pi_") or not event_id.startswith("evt_")):
         raise CreditError("El pago no coincide con la compra esperada.")
-    wallet = _wallet_for_update(purchase.user_id)
+    if (purchase.status in {"paid", "refund_review", "refunded"}
+            and purchase.payment_intent_id == payment_intent_id):
+        return False
+    if purchase.status != "pending":
+        raise CreditError("La compra no está pendiente.")
+    # Checkout may have been open before support froze spending. The paid
+    # purchase must be recorded even when the wallet remains frozen.
+    wallet = _wallet_for_update(purchase.user_id, allow_frozen=True)
     purchase.status = "paid"
     purchase.checkout_session_id = session_id
     purchase.payment_intent_id = payment_intent_id
@@ -138,8 +146,16 @@ def confirm_test_payment(*, purchase_id: str, event_id: str, session_id: str,
     return True
 
 
+def confirm_test_payment(*, livemode: bool, **payment) -> bool:
+    """Keep the original test-only boundary for legacy callers."""
+    if livemode is not False:
+        raise CreditError("Este piloto solo admite eventos de Stripe en modo test.")
+    return confirm_checkout_payment(livemode=False, **payment)
+
+
 def flag_refund_for_review(*, event_id: str, payment_intent_id: str,
-                           event_type: str = "charge.refunded") -> bool:
+                           event_type: str = "charge.refunded", livemode: bool = False,
+                           purchase_id: str | None = None) -> bool:
     """Freeze spending on a refunded purchase; never guess a clawback amount."""
     if not event_id.startswith("evt_") or not payment_intent_id.startswith("pi_"):
         raise CreditError("Evento de reembolso incompleto.")
@@ -149,9 +165,18 @@ def flag_refund_for_review(*, event_id: str, payment_intent_id: str,
         select(CreditPurchase).where(CreditPurchase.payment_intent_id == payment_intent_id)
         .with_for_update()
     ).scalar_one_or_none()
-    if not purchase or purchase.status not in {"paid", "refund_review"}:
+    if purchase is None:
+        if purchase_id:
+            raise CreditError("Todavía no se ha registrado el pago de la compra reembolsada.")
+        return False  # Stripe also reports refunds for unrelated products.
+    if (purchase_id and purchase_id != purchase.id) or not checkout_session_matches_mode(
+            purchase.checkout_session_id, livemode=livemode):
+        raise CreditError("La compra no coincide con el modo de pago.")
+    if CreditStripeEventReceipt.query.filter_by(stripe_event_id=event_id).first():
+        return False
+    if purchase.status not in {"paid", "refund_review"}:
         raise CreditError("Compra reembolsada no identificada.")
-    wallet = _wallet_for_update(purchase.user_id)
+    wallet = _wallet_for_update(purchase.user_id, allow_frozen=True)
     wallet.frozen = True
     purchase.status = "refund_review"
     db.session.add(CreditStripeEventReceipt(
