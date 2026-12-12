@@ -116,7 +116,7 @@ def run_binance_guide_apple(origin, cookie_name, cookie_value):
                     assert page.locator("#informe-fiscal-binance").is_visible()
                     assert page.locator('#informe-fiscal-binance a[href="/metodo-fifo-criptomonedas"]').count() == 1
                     assert page.locator('#informe-fiscal-binance a[href*="a6090319c5e3442ba652b797b939d5ed"]').count() == 1
-                    assert page.locator('.hero time[datetime="2026-12-12"]').count() == 1
+                    assert page.locator('#informe-fiscal-binance time[datetime="2026-12-12"]').count() == 1
                     assert kinds["Article"]["dateModified"] == "2026-12-12"
                     assert page.locator(
                         '.cta-final a[href="/asesoramiento-fiscal-criptomonedas"]'
