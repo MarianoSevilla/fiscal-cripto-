@@ -53,6 +53,11 @@ def run_apple_fiscal_guides(browser,origin, widths=WIDTHS):
             assert abs(gap-padding)<1,(name,width,gap,padding)
             assert page.locator(".files-table").count()==expected["tables"]
             assert page.locator(".files-table tr").count()==expected["rows"]
+            if name in ("compensar-perdidas-criptomonedas", "perdidas-patrimoniales-criptomonedas"):
+                steps = page.locator("ol.steps-list > li")
+                assert steps.count() == (4 if name == "compensar-perdidas-criptomonedas" else 5)
+                assert steps.locator(".step-num").count() == 0
+                assert all(x == "decimal" for x in steps.evaluate_all("els => els.map(e => getComputedStyle(e).listStyleType)"))
             if name == "compensar-perdidas-criptomonedas":
                 assert page.locator("article > section:first-child .asistencia-block").first.locator(".btn-asistencia").inner_text().strip() == "Generar informe fiscal"
             if name == "perdidas-patrimoniales-criptomonedas":
