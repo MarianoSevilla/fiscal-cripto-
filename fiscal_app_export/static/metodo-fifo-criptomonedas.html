@@ -30,8 +30,7 @@
 <link rel="preload" href="/static/nav.js" as="script">
 
 <!-- Schema: Person + BreadcrumbList + Article + FAQPage -->
-<script type="application/ld+json">
-{
+<script type="application/ld+json">{
   "@context": "https://schema.org",
   "@graph": [
     {
@@ -59,9 +58,24 @@
     {
       "@type": "BreadcrumbList",
       "itemListElement": [
-        { "@type": "ListItem", "position": 1, "name": "Inicio", "item": "https://marianosevilla.com/" },
-        { "@type": "ListItem", "position": 2, "name": "Herramientas", "item": "https://marianosevilla.com/herramientas" },
-        { "@type": "ListItem", "position": 3, "name": "Método FIFO criptomonedas", "item": "https://marianosevilla.com/metodo-fifo-criptomonedas" }
+        {
+          "@type": "ListItem",
+          "position": 1,
+          "name": "Inicio",
+          "item": "https://marianosevilla.com/"
+        },
+        {
+          "@type": "ListItem",
+          "position": 2,
+          "name": "Herramientas",
+          "item": "https://marianosevilla.com/herramientas"
+        },
+        {
+          "@type": "ListItem",
+          "position": 3,
+          "name": "Método FIFO criptomonedas",
+          "item": "https://marianosevilla.com/metodo-fifo-criptomonedas"
+        }
       ]
     },
     {
@@ -72,14 +86,16 @@
       "url": "https://marianosevilla.com/metodo-fifo-criptomonedas",
       "inLanguage": "es",
       "datePublished": "2026-06-05",
-      "dateModified": "2026-06-05",
+      "dateModified": "2026-12-13",
       "image": {
         "@type": "ImageObject",
         "url": "https://marianosevilla.com/static/mariano-sevilla-logo.png",
         "width": 400,
         "height": 400
       },
-      "author": { "@id": "https://marianosevilla.com/#rafael-ramos" },
+      "author": {
+        "@id": "https://marianosevilla.com/#rafael-ramos"
+      },
       "publisher": {
         "@type": "Organization",
         "name": "Mariano Sevilla",
@@ -100,7 +116,7 @@
           "name": "¿Es obligatorio el método FIFO para criptomonedas en España?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sí, el método FIFO es obligatorio en España para declarar las ganancias y pérdidas por transmisión de criptomonedas. El artículo 37.2 de la Ley del IRPF establece que, para bienes homogéneos adquiridos en distintas fechas, se entiende transmitido primero el adquirido en primer lugar. La Dirección General de Tributos confirmó en las consultas vinculantes V0999-18 y V1604-18 que las criptomonedas quedan sujetas a esta regla. No existe posibilidad de elegir LIFO, HIFO u otro método alternativo en territorio común."
+            "text": "Sí, para las ventas parciales de monedas virtuales homogéneas en territorio común, el criterio de la AEAT y la DGT es FIFO. V0525-25 distingue bienes homogéneos de valores homogéneos. LIFO o HIFO no son alternativas reconocidas por ese criterio."
           }
         },
         {
@@ -116,7 +132,7 @@
           "name": "¿Cómo afectan las comisiones al cálculo FIFO?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Las comisiones de compra aumentan el precio de adquisición del lote (reducen la ganancia futura). Las comisiones de venta reducen el valor de transmisión (reducen la ganancia del ejercicio). Las comisiones de red (gas fees en Ethereum) pueden constituir una pérdida patrimonial separada. Las comisiones de retiro (withdrawal fees) aumentan el coste de adquisición de las unidades correspondientes. Incluir todas las comisiones es legal y reduce la base imponible."
+            "text": "Las comisiones de compra aumentan el precio de adquisición del lote (reducen la ganancia futura). Las comisiones de venta reducen el valor de transmisión (reducen la ganancia del ejercicio). Las comisiones de red (gas fees en Ethereum) pueden constituir una pérdida patrimonial separada. Las comisiones de retirada a wallet propia no son gasto deducible porque no hay transmisión, aunque sí debes registrarlas para mantener el coste del activo. Incluir todas las comisiones aplicables es legal y reduce la base imponible."
           }
         },
         {
@@ -124,7 +140,7 @@
           "name": "¿Puedo usar LIFO o HIFO en lugar del FIFO?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "No en territorio común. La AEAT aplica exclusivamente el método FIFO para criptomonedas, conforme al artículo 37.2 de la Ley del IRPF y las consultas vinculantes de la DGT V0999-18 y V1604-18. Utilizar LIFO o HIFO sin respaldo jurídico sólido implica riesgo de regularización. En los territorios forales vascos, la situación está en revisión tras las sentencias del TSJPV de 2025."
+            "text": "No son alternativas reconocidas por el criterio de la AEAT para monedas virtuales homogéneas en territorio común. En territorio foral, comprueba la normativa y el ejercicio aplicables."
           }
         },
         {
@@ -132,7 +148,7 @@
           "name": "¿Qué cambió con la sentencia del TSJPV de enero de 2025?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "El Tribunal Superior de Justicia del País Vasco emitió en enero de 2025 la sentencia STSJ PV 37/2025, que rechaza la aplicación obligatoria del FIFO para criptomonedas en los territorios forales vascos (Álava, Gipuzkoa, Bizkaia). El argumento: las criptomonedas no son 'valores homogéneos' según el Reglamento del IRPF. Esta resolución no afecta directamente a los contribuyentes en territorio común (el resto de España), donde el FIFO sigue siendo obligatorio según la DGT."
+            "text": "La sentencia 37/2025 cuestionó el FIFO en un caso sujeto a normativa foral. No sustituye el criterio de la AEAT en territorio común ni concede una opción general de elegir método. Comprueba la normativa foral vigente en el ejercicio correspondiente."
           }
         },
         {
@@ -140,7 +156,7 @@
           "name": "¿Se aplica el FIFO también al intercambio de una cripto por otra?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Sí. El intercambio de una criptomoneda por otra distinta (permuta) es un hecho imponible en el IRPF y el método FIFO se aplica para identificar el coste del activo que se entrega. Por ejemplo, si intercambias BTC por ETH, la DGT considera que se vende el BTC al valor de mercado en ese momento. El FIFO determina qué lotes de BTC se transmiten: los más antiguos primero."
+            "text": "Sí. El intercambio de una criptomoneda por otra distinta (permuta) es un hecho imponible en el IRPF y el método FIFO se aplica para identificar el coste del activo que se entrega. Si intercambias BTC por ETH, la DGT considera que se vende el BTC al valor de mercado en ese momento. El FIFO determina qué lotes de BTC se transmiten: los más antiguos primero. Ver guía completa: cómo tributa la permuta de criptomonedas en el IRPF →"
           }
         },
         {
@@ -148,14 +164,13 @@
           "name": "¿Qué herramienta puedo usar para calcular el FIFO automáticamente?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "La calculadora FIFO de marianosevilla.com aplica el método FIFO según los criterios de la AEAT y las consultas vinculantes de la DGT. Está supervisada por Rafael Ramos Martínez, economista colegiado nº 4.579. Acepta CSV de los principales exchanges (Binance, Kraken, Bitvavo, Coinbase, Bit2Me, Nexo, Crypto.com, Uphold, MEXC y Bitget) y genera el informe PDF con los importes exactos para las casillas 1626 y 1627 de la declaración de la renta."
+            "text": "La calculadora FIFO de marianosevilla.com aplica el método FIFO según los criterios de la AEAT. Está supervisada por Rafael Ramos Martínez, economista colegiado nº 4.579. Acepta CSV de Binance, Kraken, Bitvavo, Coinbase, Bit2Me, Nexo, Crypto.com, Uphold, MEXC y Bitget. Genera un informe PDF de ganancias y pérdidas para revisar antes de declarar en el apartado correspondiente del Modelo 100. Ver guías por exchange →"
           }
         }
       ]
     }
   ]
-}
-</script>
+}</script>
 
 
 <link rel="stylesheet" href="/static/landing_apple.css">
@@ -231,10 +246,7 @@
       <span class="breadcrumb-sep">›</span>
       <span>Método FIFO criptomonedas</span>
     </nav><p class="apple-eyebrow">Guía fiscal</p><h1 id="guide-title">Método FIFO en criptomonedas: qué es, cómo se calcula y por qué <em>Hacienda lo exige</em></h1><p class="how-lead">
-      El método FIFO (<em>First In, First Out</em>) es el único sistema válido en España para calcular las ganancias
-      y pérdidas patrimoniales de criptomonedas. Obligatorio por ley desde 2018 según el art.&nbsp;37.2 LIRPF y las
-      consultas vinculantes de la DGT. Esta guía explica su base legal, cómo se calcula con ejemplos reales y
-      qué cambia en 2025 tras la sentencia del TSJPV.
+      El método FIFO (<em>First In, First Out</em>) es el criterio que aplica Hacienda en territorio común para calcular las ganancias y pérdidas por transmisión de monedas virtuales del mismo tipo. Esta guía explica su fundamento fiscal, el cálculo con ejemplos y el alcance de las sentencias del TSJPV de 2025.
     </p></div></section>
 <div class="apple-legal-page"><div class="apple-container legal-layout"><aside class="legal-index" aria-label="Contenidos">
       <h2>Contenidos</h2>
@@ -249,7 +261,7 @@
         <li><a href="#errores">Errores más comunes</a></li>
         <li><a href="#calculadora">Calculadora FIFO automática</a></li>
         <li><a href="#faq">Preguntas frecuentes</a></li>
-      </ol></aside><article class="legal-document"><section class="legal-section"><p class="how-small">Por Rafael Ramos Martínez · Economista Colegiado nº&nbsp;4.579 · Actualizado: junio 2026</p><div class="apple-assistance"><div class="apple-cta asistencia-block">
+      </ol></aside><article class="legal-document"><section class="legal-section"><div class="apple-assistance"><div class="apple-cta asistencia-block">
 <h2 class="asistencia-badge">Informe fiscal FIFO</h2>
 <p><strong>Genera tu informe FIFO de criptomonedas</strong>
 Importa el historial de tus exchanges y descarga un informe fiscal listo para revisar.</p>
@@ -263,22 +275,21 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
 
         <p>
           El método FIFO (<em>First In, First Out</em>, "primero en entrar, primero en salir") es el sistema de
-          valoración obligatorio en España para calcular las ganancias o pérdidas patrimoniales derivadas de
-          la transmisión de criptomonedas. El artículo 37.2 LIRPF establece que, para activos
-          homogéneos adquiridos en distintas fechas, se considera vendido primero el lote comprado en primer lugar.
+          valoración aplicado por la AEAT en territorio común para calcular las ganancias o pérdidas patrimoniales derivadas de
+          la transmisión de criptomonedas. Según el criterio de la DGT y la AEAT, en una venta parcial de monedas virtuales homogéneas se imputan primero las unidades adquiridas antes. El artículo 37.2 LIRPF regula expresamente determinados valores homogéneos, no las monedas virtuales.
         </p>
 
         <div class="legal-callout">
-          <span><strong>Base legal:</strong> Art. 37.2 LIRPF</span>
-          <span><strong>DGT:</strong> V0999-18 (9 may 2018)</span>
+          <span><strong>Referencia:</strong> <a href="https://www.boe.es/buscar/act.php?id=BOE-A-2006-20764#a37">Art. 37 LIRPF</a></span>
+          <span><strong>DGT:</strong> V0999-18 (18 abr 2018)</span>
           <span><strong>DGT:</strong> V1604-18</span>
-          <span><strong>Oblig. desde:</strong> IRPF 2018</span>
+          <span><strong>DGT:</strong> V0525-25 (28 mar 2025)</span>
         </div>
 
         <p>
           En la práctica, significa que el precio de adquisición que se aplica a cada venta depende del
           historial completo de compras anteriores, ordenadas cronológicamente. No puedes elegir qué unidades
-          estás vendiendo para optimizar el resultado fiscal: la ley establece que siempre son las más antiguas.
+          estás vendiendo para optimizar el resultado fiscal: el criterio administrativo identifica primero las más antiguas.
         </p>
 
         <h3>Un ejemplo intuitivo</h3>
@@ -297,28 +308,21 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
         <h3>Las criptomonedas como "bienes homogéneos"</h3>
         <p>
           La DGT ha interpretado que las criptomonedas de un mismo tipo —todos tus BTC, todos tus ETH— son
-          <strong>bienes homogéneos</strong>: unidades intercambiables entre sí que no pueden identificarse
-          individualmente. Cuando vendes parte de tu cartera, no puedes elegir qué compra específica estás
-          liquidando: el artículo 37.2 de la Ley 35/2006, de 28 de noviembre, del IRPF establece que siempre
-          se transmiten las más antiguas primero.
+          <strong>bienes homogéneos</strong>. En las ventas parciales de monedas virtuales del mismo tipo, la Administración identifica las unidades transmitidas por orden de adquisición, aunque se hayan comprado en distintas plataformas. No equivale a afirmar que sean valores homogéneos del artículo 8 del Reglamento del IRPF.
         </p>
 
         <div class="legal-callout">
           <h3 class="section-title">Consultas vinculantes DGT</h3>
           <p>
-            <strong>V0999-18 (9 de mayo de 2018):</strong> primera consulta vinculante que aplica el criterio FIFO
-            del art.&nbsp;37.2 LIRPF al Bitcoin. La DGT confirma que las monedas virtuales son bienes
-            homogéneos a efectos fiscales.<br><br>
-            <strong>V1604-18:</strong> extiende el mismo criterio a otras criptomonedas (altcoins). A partir
-            de estos pronunciamientos, la AEAT aplica FIFO a todos los criptoactivos con carácter vinculante.
+            <strong><a href="https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V0999-18">V0999-18 (18 de abril de 2018)</a>:</strong> doctrina sobre monedas virtuales y operaciones de intercambio.<br><br><strong><a href="https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V1604-18">V1604-18</a>:</strong> criterio de identificación de monedas virtuales transmitidas.<br><br><strong><a href="https://petete.tributos.hacienda.gob.es/consultas/?num_consulta=V0525-25">V0525-25 (28 de marzo de 2025)</a>:</strong> distingue los bienes homogéneos de los valores homogéneos del Reglamento y mantiene el criterio FIFO para monedas virtuales del mismo tipo. Consulta también el <a href="https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c11-ganancias-perdidas-patrimoniales/monedas-virtuales/compra-venta-monedas-virtuales-tributacion-inversor.html">Manual de Renta 2025 de la AEAT</a>.
           </p>
         </div>
 
         <p>
-          Es importante distinguir entre "<strong>bienes homogéneos</strong>" (concepto del art.&nbsp;37.2 LIRPF)
+          Es importante distinguir entre "<strong>bienes homogéneos</strong>" (criterio administrativo para monedas virtuales)
           y "<strong>valores homogéneos</strong>" (concepto del art.&nbsp;8 del Reglamento del IRPF). Esta
           distinción, aparentemente técnica, es el eje del debate jurídico abierto en 2025 por la sentencia del
-          TSJPV —que analizamos en la <a href="#tsjpv-2025">sección 7</a>. Si quieres profundizar en la diferencia entre ambos conceptos y sus implicaciones para la norma antiaplicación, consulta la guía específica sobre <a href="/bienes-homogeneos-criptomonedas">bienes homogéneos en criptomonedas</a>.
+          TSJPV —que tratamos en el <a href="#tsjpv-2025">análisis de la sentencia del TSJPV</a>. Si quieres profundizar en la diferencia entre ambos conceptos y sus implicaciones para la norma antiaplicación, consulta la guía específica sobre <a href="/bienes-homogeneos-criptomonedas">bienes homogéneos en criptomonedas</a>.
         </p>
 
         <!-- ─── 3. CÓMO CALCULAR ────────────────────── -->
@@ -378,39 +382,48 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
         <h3>Visualización del flujo FIFO</h3>
         <p>La venta de 0,15 BTC consume primero el lote más antiguo (Compra 1) y luego parte del siguiente (Compra 2):</p>
 
-        <div class="legal-purpose" role="img" aria-label="Diagrama de flujo FIFO: las ventas consumen los lotes más antiguos primero">
-          <div class="how-copy">
-            <div class="apple-catalog-card">
+        <div class="legal-purpose" aria-label="Distribución de los lotes FIFO">
+          <div class="apple-catalog-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));gap:16px">
+            <div class="apple-catalog-card" style="min-width:0">
               <div class="apple-eyebrow">Compra 1</div>
               <div class="how-small">ene 2023</div>
               <div class="mock-kpi-value">0,10 BTC</div>
               <div class="how-muted">18.000 €/BTC</div>
               <div class="how-muted">Coste: 1.800 €</div>
+              <div role="meter" aria-label="Proporción consumida del lote" aria-valuemin="0" aria-valuemax="100" aria-valuenow="100" style="height:10px;border-radius:6px;overflow:hidden;background:var(--border);margin-top:12px"><div style="width:100%;height:100%;background:#006b54"></div></div>
+              <div class="how-small">Consumido totalmente</div>
             </div>
-            <div class="how-small">→</div>
-            <div class="apple-catalog-card">
+            <div class="apple-catalog-card" style="min-width:0">
               <div class="apple-eyebrow">Compra 2</div>
               <div class="how-small">jun 2023</div>
               <div class="mock-kpi-value">0,10 BTC</div>
               <div class="how-muted">27.000 €/BTC</div>
               <div class="how-muted">Coste: 2.700 €</div>
+              <div role="meter" aria-label="Proporción consumida del lote" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" style="height:10px;border-radius:6px;overflow:hidden;background:var(--border);margin-top:12px"><div style="width:50%;height:100%;background:#006b54"></div></div>
+              <div class="how-small">Consumido al 50 %</div>
             </div>
-            <div class="how-small">→</div>
-            <div class="apple-catalog-card">
+            <div class="apple-catalog-card" style="min-width:0">
               <div class="apple-eyebrow">Compra 3</div>
               <div class="how-small">ene 2024</div>
               <div class="mock-kpi-value">0,10 BTC</div>
               <div class="how-muted">38.000 €/BTC</div>
               <div class="how-muted">Coste: 3.800 €</div>
+              <div role="meter" aria-label="Proporción consumida del lote" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:10px;border-radius:6px;overflow:hidden;background:var(--border);margin-top:12px"><div style="width:0%;height:100%;background:#006b54"></div></div>
+              <div class="how-small">Sin vender</div>
             </div>
-            <div class="how-small">→</div>
-            <div class="apple-catalog-card">
-              <div class="apple-eyebrow">Venta FIFO</div>
-              <div class="how-small">sep 2024</div>
-              <div class="mock-kpi-value">0,15 BTC</div>
-              <div class="how-muted">55.000 €/BTC</div>
-              <div class="how-muted">8.250 €</div>
+          </div>
+          <div aria-hidden="true" style="text-align:center;margin:12px 0">↓</div>
+          <div class="apple-catalog-card" style="text-align:center">
+            <div class="apple-eyebrow">Venta FIFO · sep 2024</div>
+            <div class="mock-kpi-value">0,15 BTC</div>
+            <p>0,10 BTC de la compra 1 + 0,05 BTC de la compra 2</p>
+            <div class="how-muted">55.000 €/BTC</div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:12px;margin-top:16px">
+              <div><div class="how-small">Valor de venta</div><strong>8.250 €</strong></div>
+              <div><div class="how-small">Coste FIFO</div><strong>3.150 €</strong></div>
+              <div><div class="how-small">Ganancia</div><strong style="color:#006b54">5.100 €</strong></div>
             </div>
+            <div class="how-small" style="margin-top:12px">Antes de comisiones.</div>
           </div>
         </div>
 
@@ -458,7 +471,7 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
             <div class="step-num">5</div>
             <div class="step-body">
               <div class="step-title">Cuota a pagar (base del ahorro)</div>
-              <div class="step-desc">5.100 € × 19% (primer tramo) = <strong>969 €</strong> · Se declara en la <strong>casilla 1626</strong> del Modelo 100</div>
+              <div class="step-desc">5.100 € × 19 % = <strong>969 €</strong>, si todo el importe queda en el primer tramo del ahorro y no hay otros saldos que alteren el cálculo. Consulta el apartado F2 de monedas virtuales del Modelo 100 del ejercicio correspondiente.</div>
             </div>
           </li>
         </ul>
@@ -613,7 +626,7 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
               <tr>
                 <td>Coste real / identificación específica</td>
                 <td>El inversor elige qué lote específico vende</td>
-                <td><span class="how-muted">Solo territorios forales (post-TSJPV 2025)</span></td>
+                <td><span class="how-muted">Depende del territorio y ejercicio; no es una opción general en territorio común</span></td>
                 <td>Óptima si se documenta correctamente</td>
               </tr>
             </tbody>
@@ -647,9 +660,7 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
         <p>
           El argumento central del TSJPV: las criptomonedas <strong>no encajan en el concepto de
           "valores homogéneos"</strong> del artículo 8 del Reglamento del IRPF porque no son valores
-          negociados en mercados organizados. Por tanto, no existe habilitación normativa para
-          imponer el FIFO en los territorios forales. El tribunal abre la puerta a la
-          <strong>identificación específica de lotes</strong> (coste real) como método alternativo.
+          negociados en mercados organizados. El tribunal cuestionó la base normativa del FIFO en los casos forales enjuiciados. Esto no establece una libertad general de elección de método para todos los ejercicios ni territorios.
         </p>
 
         <h3>¿Afecta al territorio común (el resto de España)?</h3>
@@ -657,37 +668,29 @@ Importa el historial de tus exchanges y descarga un informe fiscal listo para re
         <div class="legal-callout">
           <h3 class="section-title">Respuesta directa</h3>
           <p>
-            <strong>No directamente.</strong> Las sentencias del TSJPV son doctrina aplicable en los
-            territorios forales (Álava, Gipuzkoa, Bizkaia) y no son vinculantes para la AEAT en
-            territorio común. En el resto de España, el artículo 37.2 LIRPF y las consultas DGT
-            V0999-18 y V1604-18 siguen plenamente vigentes. <strong>El FIFO es obligatorio.</strong>
+            <strong>No directamente.</strong> Las resoluciones examinan normativa foral y no sustituyen el criterio administrativo de territorio común. La DGT mantiene el FIFO para monedas virtuales del mismo tipo, como recoge V0525-25 y el Manual de Renta 2025.
           </p>
         </div>
 
         <h3>Qué está pasando ahora</h3>
         <p>
-          Las Diputaciones Forales de Gipuzkoa y Vizcaya han iniciado procedimientos para modificar
-          sus normas forales e incluir expresamente el FIFO, cerrando la brecha legal que abrió el
-          TSJPV. Firmas como Cuatrecasas recomiendan cautela antes de aplicar "coste real" en
-          declaraciones ya presentadas o pendientes de presentar. La situación es de incertidumbre
-          jurídica transitoria en los territorios forales.
+          En octubre de 2025 se documentaron <a href="https://www.cuatrecasas.com/es/spain/fiscalidad/art/fifo-criptomonedas-normas-forales">proyectos de modificación de las normas forales de Bizkaia y Gipuzkoa</a> para incluir expresamente el FIFO. Para determinar el régimen aplicable es necesario consultar la normativa foral vigente en el ejercicio concreto; no basta con invocar las sentencias de 2025.
         </p>
         <p>
-          En territorio común, la posición de la AEAT permanece inalterada: FIFO obligatorio,
-          sin excepciones, para todos los contribuyentes con criptomonedas.
+          En territorio común, el criterio publicado por la AEAT sigue siendo FIFO para las transmisiones parciales de monedas virtuales homogéneas de inversores particulares.
         </p>
 
         <div class="apple-assistance"><div class="apple-cta asistencia-block">
 <h2 class="asistencia-badge">Asistencia especializada</h2>
 <p><strong>¿Tributas en el País Vasco?</strong>
-Si tu domicilio fiscal está en Álava, Gipuzkoa o Bizkaia, la situación es especialmente compleja en este momento. Consulta con Rafael Ramos Martínez antes de presentar tu declaración.</p>
+Si tu domicilio fiscal está en Álava, Gipuzkoa o Bizkaia, la situación es especialmente compleja en este momento. Consulta la normativa de tu territorio y las opciones de ayuda profesional.</p>
 <p class="apple-advisory-status" role="status">Presupuestos y pagos de asesoramiento temporalmente suspendidos.</p>
 <ul class="asistencia-bullets">
           <li>✓ Consulta inicial sin compromiso</li>
           <li>✓ Casos complejos de criptomonedas</li>
           <li>✓ Supervisado por economista colegiado</li>
         </ul>
-<a href="/asesoramiento-fiscal-criptomonedas" class="apple-button btn-asistencia">Solicitar consulta personalizada</a>
+<a href="/asesoramiento-fiscal-criptomonedas" class="apple-button btn-asistencia">Ver opciones de asesoramiento</a>
 </div></div>
 
         <!-- ─── 8. ERRORES ─────────────────────────── -->
@@ -760,10 +763,9 @@ Si tu domicilio fiscal está en Álava, Gipuzkoa o Bizkaia, la situación es esp
           <p>
             El método FIFO determina si tienes una pérdida patrimonial, pero hay una regla adicional
             que puede bloquear su declaración: la norma antiaplicación del art.&nbsp;33.5 LIRPF.
-            Si recompraste el mismo activo en los doce meses anteriores o posteriores a la venta,
-            la pérdida podría quedar diferida. Ver: <a href="/regla-dos-meses-criptomonedas">la
+            La posible aplicación del artículo 33.5.e) LIRPF exige analizar la readquisición del elemento patrimonial en el año posterior; no se aplica automáticamente una regla de dos meses ni de doce meses antes y después a las monedas virtuales ordinarias. Ver: <a href="/regla-dos-meses-criptomonedas">la
             regla de los dos meses complementa el cálculo FIFO →</a>
-            Una vez confirmada que la pérdida es computable, consulta primero <a href="/perdidas-patrimoniales-criptomonedas">qué es una pérdida patrimonial y cómo declararla en la casilla correcta (1804)</a>, y después
+            Una vez confirmada que la pérdida es computable, consulta primero <a href="/perdidas-patrimoniales-criptomonedas">cómo declarar una pérdida patrimonial en Renta Web</a>, y después
             <a href="/compensar-perdidas-criptomonedas">cómo usar esa pérdida para compensar en el IRPF →</a>
           </p>
         </div>
@@ -781,35 +783,27 @@ Si tu domicilio fiscal está en Álava, Gipuzkoa o Bizkaia, la situación es esp
         <p>
           El proceso es el siguiente: exportas el CSV de historial de operaciones desde tu exchange
           (Binance, Kraken, Bitvavo u otro), lo subes a la herramienta y el motor aplica el método
-          FIFO según el art.&nbsp;37.2 LIRPF y las consultas vinculantes V0999-18 y V1604-18 de la DGT.
+          FIFO según el criterio de la AEAT y la doctrina de la DGT.
           El resultado es un informe PDF que detalla, operación por operación, la ganancia o pérdida
-          patrimonial de cada transmisión, junto con los importes finales listos para introducir en
-          las casillas 1626 y 1627 de la declaración de la renta.
+          patrimonial de cada transmisión, para revisar antes de declarar en el apartado F2 de monedas virtuales. En Renta 2025, la casilla 1804 recoge el valor de transmisión y la 1808 la pérdida imputable. Consulta el <a href="https://www.boe.es/boe/dias/2026/03/27/pdfs/BOE-A-2026-7041.pdf">Modelo 100 oficial</a>; las casillas pueden variar por ejercicio.
         </p>
 
         <p>
           A diferencia del cálculo manual en Excel, la herramienta consolida automáticamente el
           <strong>pool global</strong>: si operaste en Binance y en Kraken, las colas FIFO de cada
-          activo se unifican correctamente sin que tengas que cruzar los datos a mano. Cada informe
-          es revisado y firmado por Rafael Ramos Martínez, Economista Colegiado nº&nbsp;4.579, lo que
-          ofrece respaldo profesional ante cualquier requerimiento de la AEAT.
+          activo se unifican correctamente sin que tengas que cruzar los datos a mano. El informe automático debe revisarse con el historial completo antes de utilizarlo en la declaración; la revisión profesional individualizada es un servicio distinto.
         </p>
 
         <div class="apple-assistance"><div class="apple-cta asistencia-block">
 <h2 class="asistencia-badge">Informe fiscal FIFO</h2>
 <p><strong>Calculadora FIFO — supervisada por economista colegiado</strong>
-Sube el CSV de tu exchange, la herramienta aplica el método FIFO según el art.&nbsp;37.2
-            LIRPF y genera el informe PDF con los importes exactos para las casillas 1626 y 1627
-            de la declaración de la renta.</p>
+Importa el historial de tus exchanges y descarga un informe fiscal listo para revisar.</p>
 <ul class="asistencia-bullets">
         <li>✓ Método FIFO automático</li>
         <li>✓ Compatible con varios exchanges</li>
         <li>✓ Revisión profesional si tu caso es complejo</li>
       </ul>
-<div class="apple-hero-actions"><a href="/exchanges/binance" class="apple-button btn-asistencia">CSV de Binance</a>
-<a href="/exchanges/kraken" class="apple-button btn-asistencia">CSV de Kraken</a>
-<a href="/exchanges/bitvavo" class="apple-button btn-asistencia">CSV de Bitvavo</a>
-<a href="/exchanges" class="apple-text-link">Ver todos los exchanges</a></div>
+<div class="apple-hero-actions"><a href="/herramientas" class="apple-button btn-asistencia">Generar informe fiscal</a><a href="/exchanges" class="apple-text-link">Ver todos los exchanges</a></div>
 </div></div><p class="apple-cta-notice">
             Compatible con Binance, Kraken, Bitvavo, Coinbase, Bit2Me, Nexo, Crypto.com, Uphold, MEXC y Bitget.
             Supervisado por Rafael Ramos Martínez, Economista Colegiado nº&nbsp;4.579.
@@ -824,12 +818,7 @@ Sube el CSV de tu exchange, la herramienta aplica el método FIFO según el art.
           <details class="apple-faq-item">
             <summary>¿Es obligatorio el método FIFO para criptomonedas en España?</summary>
             <div class="apple-faq-answer"><p>
-              Sí, el método FIFO es obligatorio en España para declarar las ganancias y pérdidas por
-              transmisión de criptomonedas. El artículo 37.2 de la Ley del IRPF establece que, para
-              bienes homogéneos adquiridos en distintas fechas, se entiende transmitido primero el
-              adquirido en primer lugar. La Dirección General de Tributos confirmó en las consultas
-              vinculantes V0999-18 y V1604-18 que las criptomonedas quedan sujetas a esta regla. No
-              existe posibilidad de elegir LIFO, HIFO u otro método alternativo en territorio común.
+              Sí, para las ventas parciales de monedas virtuales homogéneas en territorio común, el criterio de la AEAT y la DGT es FIFO. V0525-25 distingue bienes homogéneos de valores homogéneos. LIFO o HIFO no son alternativas reconocidas por ese criterio.
             </p></div>
           </details>
 
@@ -859,22 +848,14 @@ Sube el CSV de tu exchange, la herramienta aplica el método FIFO según el art.
           <details class="apple-faq-item">
             <summary>¿Puedo usar LIFO o HIFO en lugar del FIFO?</summary>
             <div class="apple-faq-answer"><p>
-              No en territorio común. La AEAT aplica exclusivamente el método FIFO para
-              criptomonedas, conforme al artículo 37.2 LIRPF y las consultas vinculantes DGT V0999-18
-              y V1604-18. Utilizar LIFO o HIFO sin respaldo jurídico sólido implica riesgo de
-              regularización. En los territorios forales vascos, la situación está en revisión
-              tras las sentencias del TSJPV de 2025.
+              No son alternativas reconocidas por el criterio de la AEAT para monedas virtuales homogéneas en territorio común. En territorio foral, comprueba la normativa y el ejercicio aplicables.
             </p></div>
           </details>
 
           <details class="apple-faq-item">
             <summary>¿Qué cambió con la sentencia del TSJPV de enero de 2025?</summary>
             <div class="apple-faq-answer"><p>
-              El Tribunal Superior de Justicia del País Vasco emitió en enero de 2025 la sentencia
-              STSJ PV 37/2025, que rechaza la aplicación obligatoria del FIFO para criptomonedas en
-              los territorios forales vascos (Álava, Gipuzkoa, Bizkaia). Esta resolución <strong>no
-              afecta directamente a los contribuyentes en territorio común</strong> (el resto de
-              España), donde el FIFO sigue siendo obligatorio según la DGT.
+              La sentencia 37/2025 cuestionó el FIFO en un caso sujeto a normativa foral. No sustituye el criterio de la AEAT en territorio común ni concede una opción general de elegir método. Comprueba la normativa foral vigente en el ejercicio correspondiente.
             </p></div>
           </details>
 
@@ -895,8 +876,7 @@ Sube el CSV de tu exchange, la herramienta aplica el método FIFO según el art.
               La calculadora FIFO de marianosevilla.com aplica el método FIFO según los criterios de
               la AEAT. Está supervisada por <strong>Rafael Ramos Martínez</strong>, economista colegiado
               nº&nbsp;4.579. Acepta CSV de Binance, Kraken, Bitvavo, Coinbase, Bit2Me, Nexo, Crypto.com,
-              Uphold, MEXC y Bitget. Genera el informe PDF con los importes exactos para las casillas
-              1626 y 1627 de la declaración de la renta. <a href="/exchanges">Ver guías por exchange →</a>
+              Uphold, MEXC y Bitget. Genera un informe PDF de ganancias y pérdidas para revisar antes de declarar en el apartado correspondiente del Modelo 100. <a href="/exchanges">Ver guías por exchange →</a>
             </p></div>
           </details>
 
@@ -920,7 +900,7 @@ Sube el CSV de tu exchange, la herramienta aplica el método FIFO según el art.
           <strong>Aviso legal:</strong> Esta guía tiene fines informativos. El contenido ha sido supervisado
           por un economista colegiado pero no constituye asesoramiento fiscal individualizado para tu situación
           concreta. Para casos complejos —DeFi, múltiples ejercicios sin declarar, permutas frecuentes—
-          consulta con un profesional. Última revisión: junio 2026.
+          consulta con un profesional. Actualizado: diciembre 2026.
         </div>
 
         <!-- Related guides -->
@@ -1025,3 +1005,4 @@ Importa el historial de tu exchange y genera tu informe FIFO para Hacienda, o ex
 </footer>
 <script src="/static/landing_apple.js" defer></script>
 </body></html>
+
