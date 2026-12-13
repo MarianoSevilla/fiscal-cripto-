@@ -53,6 +53,8 @@ def run_apple_fiscal_guides(browser,origin, widths=WIDTHS):
             assert abs(gap-padding)<1,(name,width,gap,padding)
             assert page.locator(".files-table").count()==expected["tables"]
             assert page.locator(".files-table tr").count()==expected["rows"]
+            if name == "compensar-perdidas-criptomonedas":
+                assert page.locator("article > section:first-child .asistencia-block").first.locator(".btn-asistencia").inner_text().strip() == "Generar informe fiscal"
             if name == "perdidas-patrimoniales-criptomonedas":
                 assert page.locator("article > section:first-child .asistencia-block .btn-asistencia").inner_text().strip() == "Generar informe fiscal"
                 cards = page.locator("h2#casillas").locator("..").locator(".apple-catalog-card")
