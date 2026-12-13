@@ -53,6 +53,15 @@ def run_apple_fiscal_guides(browser,origin, widths=WIDTHS):
             assert abs(gap-padding)<1,(name,width,gap,padding)
             assert page.locator(".files-table").count()==expected["tables"]
             assert page.locator(".files-table tr").count()==expected["rows"]
+            if name == "metodo-fifo-criptomonedas":
+                diagram = page.locator('[aria-label="Distribución de los lotes FIFO"]')
+                assert diagram.count() == 1
+                assert diagram.locator('[role="meter"]').evaluate_all("els => els.map(e=>e.getAttribute('aria-valuenow'))") == ["100","50","0"]
+                assert diagram.locator(".apple-catalog-card").count() == 4
+                assert diagram.evaluate("""e=>{const b=e.getBoundingClientRect();return [...e.querySelectorAll('.apple-catalog-card')].every(c=>{const r=c.getBoundingClientRect();return r.width>0&&r.left>=b.left-1&&r.right<=b.right+1&&c.scrollWidth<=c.clientWidth+1})}"""), (name,width,"diagram overflow")
+                assert "5.100 €" in diagram.inner_text()
+                if width in (390,768,1440):
+                    diagram.screenshot(path=str(out/f"fifo_diagrama_{width}.png"),animations="disabled")
             if name in ("compensar-perdidas-criptomonedas", "perdidas-patrimoniales-criptomonedas"):
                 steps = page.locator("ol.steps-list > li")
                 assert steps.count() == (4 if name == "compensar-perdidas-criptomonedas" else 5)
