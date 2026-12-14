@@ -74,6 +74,15 @@ def test_exchange_ctas_follow_approved_fifo_structure():
         badge = re.search(r'<h2 class="asistencia-badge">([^<]+)</h2>', blocks[0]).group(1)
         assert all(f'<h2 class="asistencia-badge">{badge}</h2>' in block for block in blocks[1:]),name
         assert "Crea tu cuenta gratis y sube" not in html,name
+        if name == "nexo":
+            # The owner approved a single identical fiscal CTA at all three positions.
+            first = html.split('<div class="asistencia-block">', 1)[1].split("</div>", 1)[0].strip()
+            assert all(block.split("</div>", 1)[0].strip() == first for block in blocks[1:])
+            assert first.count("<li>") == 3
+            assert re.findall(r'href="([^"]+)"', first) == ["/nexo"]
+            assert "Generar informe fiscal" in first
+            assert 'class="cta-micro"' not in html
+            continue
         mid=blocks[1].split('<div class="cta-buttons apple-hero-actions">',1)
         assert len(mid)==2,name
         assert mid[0].count("<li>")==3,name
@@ -88,7 +97,11 @@ def test_exchange_upload_button_labels():
     for slug, name in names.items():
         html = get(f"exchanges/{slug}.html")
         buttons = re.findall(r'<a href="/' + slug + r'" class="btn-cta btn-asistencia">([^<]+)</a>', html)
-        assert buttons == [f"Subir CSV de {name}"] * 2, (slug, buttons)
+        if slug == "nexo":
+            assert not buttons
+            assert len(re.findall(r'<a href="/nexo" class="btn-asistencia">\s*Generar informe fiscal\s*</a>', html)) == 3
+        else:
+            assert buttons == [f"Subir CSV de {name}"] * 2, (slug, buttons)
 
 
 def test_exchange_first_content_block_is_initial_cta():
