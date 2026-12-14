@@ -4,7 +4,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from playwright.sync_api import sync_playwright
 
-WIDTHS = (375, 768, 1440)
+from qa_home_redesign import WIDTHS
 URL = "/exchanges/bit2me"
 
 
@@ -66,7 +66,7 @@ def run_bit2me_guide_apple(origin, cookie_name, cookie_value):
 
                     # Metadata editorial SEO: noindex/canonical/OG/LD+JSON untouched.
                     assert page.title() == (
-                        "Declarar Bit2me en Hacienda: exchange español y Modelo 721"
+                        "Declarar Bit2Me en Hacienda: Informe Fiscal y Modelo 721"
                     )
                     assert page.locator('meta[name="robots"]').get_attribute("content") == (
                         "index, follow"
@@ -86,6 +86,21 @@ def run_bit2me_guide_apple(origin, cookie_name, cookie_value):
                     assert len(kinds["FAQPage"]["mainEntity"]) == 5
                     assert kinds["Article"]["datePublished"] == "2026-06-15"
                     assert "Rafael Ramos Martínez" == kinds["Article"]["author"]["name"]
+                    assert kinds["Article"]["dateModified"] == "2026-12-14"
+                    visible_faqs = page.locator(".faq-item")
+                    for i, question in enumerate(kinds["FAQPage"]["mainEntity"]):
+                        item = visible_faqs.nth(i)
+                        assert item.locator("summary").text_content().strip() == question["name"]
+                        assert item.locator(".faq-a").text_content().strip() == question["acceptedAnswer"]["text"]
+                    article_text = page.locator("main").text_content()
+                    assert "diagnóstico documental no apto para declarar" in article_text
+                    assert "sin importes fiscales ni PDF fiscal definitivo" in article_text
+                    assert "Portfolio → Tax" not in article_text
+                    assert "Método FIFO automático" not in article_text
+                    assert "Historial de actividad" not in article_text
+                    assert "Operativa → Tax" in article_text
+                    assert "No recalcula el FIFO de Bit2Me ni consolida otras plataformas" in article_text
+                    assert "Modelo 714" in article_text
 
                     h1 = page.locator(".hero h1")
                     assert h1.count() == 1
@@ -182,10 +197,11 @@ def run_bit2me_guide_apple(origin, cookie_name, cookie_value):
                     assert not blocked_external and not unexpected_writes and not errors, (
                         width, blocked_external, unexpected_writes, errors
                     )
-                    page.screenshot(
-                        path=str(output / f"guide_bit2me_apple_{width}.png"),
-                        full_page=True
-                    )
+                    if width in (375, 390, 768, 1440):
+                        page.screenshot(
+                            path=str(output / f"guide_bit2me_apple_{width}.png"),
+                            full_page=True
+                        )
                     passed += 1
                     print("BIT2ME_GUIDE_04B4:", width, "PASS", flush=True)
                 finally:
@@ -194,5 +210,5 @@ def run_bit2me_guide_apple(origin, cookie_name, cookie_value):
             browser.close()
 
     assert passed == len(WIDTHS)
-    print("BIT2ME_GUIDE_04B4: PASS (3 responsive viewports, SEO, 4 steps, "
+    print("BIT2ME_GUIDE_04B4: PASS (13 responsive viewports, SEO, 4 steps, "
           "2 CSV tables with 5 and 1 rows, 5 FAQ, navigation, 4 conversion links; no fiscal API calls)")
