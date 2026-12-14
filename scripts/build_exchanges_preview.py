@@ -12,7 +12,7 @@ footer=re.search(r'<footer class="apple-footer".*?</footer>',home,re.S)[0]
 footer=footer.replace('href="/exchanges"','href="/exchanges" aria-current="page"')
 
 # One inventory supplies both the visible catalogue and structured list.
-# Four platforms have a tool route but no public exchange guide.
+# Three platforms have a tool route but no public exchange guide.
 EXCHANGES=[
  ('Binance','Prepara tu informe fiscal de Binance a partir del historial CSV.','/exchanges/binance','Ver cómo generar el informe'),
  ('Bitvavo','Convierte tu historial de Bitvavo en un informe FIFO para preparar tu renta.','/exchanges/bitvavo','Ver cómo generar el informe'),
@@ -21,7 +21,7 @@ EXCHANGES=[
  ('Bit2Me','Prepara tu informe fiscal de Bit2Me con el archivo compatible.','/exchanges/bit2me','Ver cómo generar el informe'),
  ('Nexo','Organiza tus transacciones de Nexo y prepara tu informe FIFO.','/exchanges/nexo','Ver cómo generar el informe'),
  ('Crypto.com','Genera tu informe FIFO con el CSV de la App de Crypto.com.','/exchanges/cryptocom','Ver cómo generar el informe'),
- ('Bitget','Calcula tu FIFO de Bitget a partir del historial de operaciones spot.','/bitget','Preparar informe FIFO'),
+ ('Bitget','Calcula tu FIFO de Bitget a partir del historial de operaciones spot.','/exchanges/bitget','Ver cómo generar el informe'),
  ('KuCoin','Reúne tus historiales de KuCoin y prepara tu informe FIFO.','/kucoin','Preparar informe FIFO'),
  ('MEXC','Transforma tu Excel de MEXC en un informe FIFO de tus operaciones.','/mexc','Preparar informe FIFO'),
  ('Uphold','Calcula tus ganancias y pérdidas de Uphold a partir del CSV.','/uphold','Preparar informe FIFO'),
@@ -35,7 +35,7 @@ LOGOS={
 cards='\n'.join('<a class="apple-exchange-card" href="'+url+'"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/static/images/'+LOGOS[name]+'" alt="" width="44" height="44" decoding="async"></span><h3>'+escape(name)+'</h3></div><p>'+escape(desc)+'</p><span>'+action+'</span></a>' for name,desc,url,action in EXCHANGES)
 AEAT='https://sede.agenciatributaria.gob.es/Sede/ayuda/manuales-videos-folletos/manuales-practicos/irpf-2025/c11-ganancias-perdidas-patrimoniales/monedas-virtuales/compra-venta-monedas-virtuales-tributacion-inversor.html'
 FAQS=[
- ('¿Qué archivo necesito y cómo lo exporto?', '<p>Consulta el formato de tu exchange antes de empezar: no todos los CSV contienen la misma información. Las siete guías del catálogo son públicas; las otras cuatro opciones abren la herramienta correspondiente, que requiere iniciar sesión y muestra las instrucciones.</p><p>MEXC utiliza Excel en formato XLS o XLSX, no CSV. Crypto.com utiliza el historial de la App; esta compatibilidad no equivale a unificar los archivos de la App y de Crypto.com Exchange. En Bit2Me, utiliza el formato que ofrezca la herramienta: no conviertas un Excel a CSV por tu cuenta.</p>'),
+ ('¿Qué archivo necesito y cómo lo exporto?', '<p>Consulta el formato de tu exchange antes de empezar: no todos los CSV contienen la misma información. Las ocho guías del catálogo son públicas; las otras tres opciones abren la herramienta correspondiente, que requiere iniciar sesión y muestra las instrucciones.</p><p>MEXC utiliza Excel en formato XLS o XLSX, no CSV. Crypto.com utiliza el historial de la App; esta compatibilidad no equivale a unificar los archivos de la App y de Crypto.com Exchange. En Bit2Me, utiliza el formato que ofrezca la herramienta: no conviertas un Excel a CSV por tu cuenta.</p>'),
  ('¿Necesito todo el historial o solo el año que declaro?', '<p>Necesitas también las adquisiciones de años anteriores que permitan determinar el coste de las unidades transmitidas. Exporta el historial desde el inicio y comprueba las fechas que incluye cada archivo. Si tu exchange limita el período de exportación, sigue su guía para preparar los datos sin perder operaciones ni duplicarlas.</p><p>No elimines las compras antiguas solo porque no pertenecen al ejercicio que quieres revisar. <a href="/metodo-fifo-criptomonedas">Consultar cómo se aplica FIFO →</a></p>'),
  ('¿Puedo unir varios exchanges en un único informe?', '<p>Actualmente el análisis se realiza por exchange. Los informes separados no equivalen a un FIFO global consolidado de todas tus plataformas y carteras. Si has movido una misma criptomoneda entre ellas, hay que revisar el historial conjunto y los costes de adquisición antes de preparar la declaración.</p><p>Subir varios archivos de KuCoin o Bitget permite incorporar distintos historiales de esa misma plataforma; no mezcla exchanges diferentes. Si necesitas revisar el conjunto, <a href="/pedir-asesoramiento">solicita asesoramiento fiscal</a>.</p>'),
  ('¿Cómo funcionan los varios archivos de Bitget y KuCoin?', '<p>En Bitget, el historial de operaciones spot es el archivo principal; puedes añadir el historial de depósitos y retiros. En KuCoin, aporta los historiales que correspondan a tu actividad: cuenta de trading, cuenta de financiación, órdenes fiat y depósitos. Sigue las indicaciones del formulario para comprobar qué archivos ha reconocido.</p><p>Estos flujos son específicos de cada plataforma. No adjuntes historiales de otros exchanges ni des por incluida una operación solo por haber subido un archivo.</p>'),

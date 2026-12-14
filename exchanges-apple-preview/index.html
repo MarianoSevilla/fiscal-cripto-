@@ -215,6 +215,20 @@
 /* ── Utilidad: ocultar elementos ─────────────────── */
 .snav-hidden { display: none !important; }
 
+/* A failed lookup does not imply logout. Use the existing nav palette. */
+.snav-auth-status {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.snav-auth-retry {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-height: 44px; padding: 8px 10px; border: 1px solid var(--snav-border2);
+  border-radius: 999px; background: transparent; color: var(--snav-text);
+  font: 500 13px var(--snav-font-b); white-space: nowrap; cursor: pointer;
+}
+.snav-auth-retry:focus-visible { outline: 2px solid var(--snav-accent); outline-offset: 3px; }
+.snav-mobile-status { padding: 10px 12px; margin: 0; color: var(--snav-text); font: 400 14px/1.5 var(--snav-font-b); }
+
 /* Menú móvil: conserva el mismo diseño y los enlaces de la navegación. */
 .snav-menu-toggle {
   display: none;
@@ -326,7 +340,6 @@
 @media (max-width: 350px) {
   .snav-logo { font-size: .9rem; }
 }
-
 </style><style>/* Isolated Home proposal. Never loaded by landing.html or other pages. */
 .apple-home {
   --bg:#ffffff; --bg2:#f5f6f7; --surface:#ffffff; --surface2:#f0f3f2;
@@ -842,7 +855,6 @@ body.apple-home { padding:0; }
 @media (prefers-reduced-motion:reduce) {
  .apple-home main :is(.apple-catalog-card,.apple-exchange-card,.tools-card) { transition:none; }
 }
-
 </style><style>/* Exchanges preview: shared approved Home components; page-scoped layout. */
 .apple-exchanges-page { --exchanges-space:40px; }
 .apple-exchanges-page .exchanges-intro { padding-block:40px 32px; }
@@ -900,7 +912,7 @@ body.apple-home { padding:0; }
 }
 </style>
 
-<script type="application/ld+json">{"@context": "https://schema.org", "@type": "CollectionPage", "@id": "https://marianosevilla.com/exchanges", "url": "https://marianosevilla.com/exchanges", "name": "Exchanges compatibles con el informe FIFO", "description": "Consulta los exchanges y formatos compatibles con el informe FIFO. Encuentra cómo exportar tu historial y revisa qué datos necesitas antes de empezar.", "inLanguage": "es", "isPartOf": {"@id": "https://marianosevilla.com/#website"}, "mainEntity": {"@type": "ItemList", "numberOfItems": 11, "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Binance", "url": "https://marianosevilla.com/exchanges/binance"}, {"@type": "ListItem", "position": 2, "name": "Bitvavo", "url": "https://marianosevilla.com/exchanges/bitvavo"}, {"@type": "ListItem", "position": 3, "name": "Kraken", "url": "https://marianosevilla.com/exchanges/kraken"}, {"@type": "ListItem", "position": 4, "name": "Coinbase", "url": "https://marianosevilla.com/exchanges/coinbase"}, {"@type": "ListItem", "position": 5, "name": "Bit2Me", "url": "https://marianosevilla.com/exchanges/bit2me"}, {"@type": "ListItem", "position": 6, "name": "Nexo", "url": "https://marianosevilla.com/exchanges/nexo"}, {"@type": "ListItem", "position": 7, "name": "Crypto.com", "url": "https://marianosevilla.com/exchanges/cryptocom"}, {"@type": "ListItem", "position": 8, "name": "Bitget"}, {"@type": "ListItem", "position": 9, "name": "KuCoin"}, {"@type": "ListItem", "position": 10, "name": "MEXC"}, {"@type": "ListItem", "position": 11, "name": "Uphold"}]}}</script></head><body class="apple-home apple-exchanges-page">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "CollectionPage", "@id": "https://marianosevilla.com/exchanges", "url": "https://marianosevilla.com/exchanges", "name": "Exchanges compatibles con el informe FIFO", "description": "Consulta los exchanges y formatos compatibles con el informe FIFO. Encuentra cómo exportar tu historial y revisa qué datos necesitas antes de empezar.", "inLanguage": "es", "isPartOf": {"@id": "https://marianosevilla.com/#website"}, "mainEntity": {"@type": "ItemList", "numberOfItems": 11, "itemListElement": [{"@type": "ListItem", "position": 1, "name": "Binance", "url": "https://marianosevilla.com/exchanges/binance"}, {"@type": "ListItem", "position": 2, "name": "Bitvavo", "url": "https://marianosevilla.com/exchanges/bitvavo"}, {"@type": "ListItem", "position": 3, "name": "Kraken", "url": "https://marianosevilla.com/exchanges/kraken"}, {"@type": "ListItem", "position": 4, "name": "Coinbase", "url": "https://marianosevilla.com/exchanges/coinbase"}, {"@type": "ListItem", "position": 5, "name": "Bit2Me", "url": "https://marianosevilla.com/exchanges/bit2me"}, {"@type": "ListItem", "position": 6, "name": "Nexo", "url": "https://marianosevilla.com/exchanges/nexo"}, {"@type": "ListItem", "position": 7, "name": "Crypto.com", "url": "https://marianosevilla.com/exchanges/cryptocom"}, {"@type": "ListItem", "position": 8, "name": "Bitget", "url": "https://marianosevilla.com/exchanges/bitget"}, {"@type": "ListItem", "position": 9, "name": "KuCoin"}, {"@type": "ListItem", "position": 10, "name": "MEXC"}, {"@type": "ListItem", "position": 11, "name": "Uphold"}]}}</script></head><body class="apple-home apple-exchanges-page">
 <a class="apple-skip" href="#contenido">Saltar al contenido</a>
 <nav id="site-nav" aria-label="Principal">
   <div class="snav-inner">
@@ -937,6 +949,8 @@ body.apple-home { padding:0; }
     return `
           <!-- Skeleton: visible mientras /api/me está en vuelo -->
           <div class="snav-skeleton" id="snavSkeleton" aria-hidden="true"></div>
+          <span class="snav-auth-status" id="snavAuthStatus" role="status" aria-live="polite"></span>
+          <button type="button" class="snav-auth-retry snav-hidden" id="snavAuthRetry" aria-describedby="snavAuthStatus">Reintentar</button>
 
           <!-- Estado NO autenticado (oculto hasta que /api/me resuelve) -->
           <a href="https://marianosevilla.com/login/"   class="snav-btn-login snav-hidden" id="snavBtnLogin">Iniciar sesión</a>
@@ -944,18 +958,18 @@ body.apple-home { padding:0; }
 
           <!-- Estado autenticado (oculto hasta que /api/me resuelve) -->
           <div class="snav-avatar-wrap snav-hidden" id="snavAvatarWrap">
-            <button class="snav-avatar" id="snavAvatar" aria-label="Menú de usuario" aria-haspopup="true" aria-expanded="false">U</button>
-            <div class="snav-dropdown" id="snavDropdown" role="menu">
-              <a href="https://marianosevilla.com/pricing"   class="snav-dd-item snav-hidden" id="snavItemPlanes"  role="menuitem">Planes</a>
-              <a href="https://marianosevilla.com/account"   class="snav-dd-item"             id="snavItemAccount" role="menuitem">Mi cuenta</a>
-              <a href="https://marianosevilla.com/dashboard" class="snav-dd-item"             id="snavItemDash"    role="menuitem">Dashboard</a>
-              <a href="https://marianosevilla.com/stats"     class="snav-dd-item snav-hidden" id="snavItemStats"          role="menuitem">Stats</a>
-              <a href="https://marianosevilla.com/admin/asesoramiento"      class="snav-dd-item snav-hidden" id="snavItemAdminAsesoria"    role="menuitem">Panel asesoramiento</a>
-              <a href="https://marianosevilla.com/admin/comunicaciones"     class="snav-dd-item snav-hidden" id="snavItemAdminComms"       role="menuitem">Comunicaciones</a>
-              <a href="https://marianosevilla.com/admin/recursos"           class="snav-dd-item snav-hidden" id="snavItemAdminRecursos"    role="menuitem">Solicitudes de recursos</a>
-              <a href="https://marianosevilla.com/mis-solicitudes-fiscales" class="snav-dd-item snav-hidden" id="snavItemMisSolicitudes"  role="menuitem">Mis solicitudes fiscales</a>
+            <button type="button" class="snav-avatar" id="snavAvatar" aria-label="Menú de usuario" aria-controls="snavDropdown" aria-expanded="false">U</button>
+            <div class="snav-dropdown" id="snavDropdown">
+              <a href="https://marianosevilla.com/dashboard" class="snav-dd-item"             id="snavItemDash">Mi espacio fiscal</a>
+              <a href="https://marianosevilla.com/account"   class="snav-dd-item"             id="snavItemAccount">Mi cuenta</a>
+              <a href="https://marianosevilla.com/stats"     class="snav-dd-item snav-hidden" id="snavItemStats">Stats</a>
+              <a href="https://marianosevilla.com/admin/asesoramiento"      class="snav-dd-item snav-hidden" id="snavItemAdminAsesoria">Panel asesoramiento</a>
+              <a href="https://marianosevilla.com/admin/comunicaciones"     class="snav-dd-item snav-hidden" id="snavItemAdminComms">Comunicaciones</a>
+              <a href="https://marianosevilla.com/admin/recursos"           class="snav-dd-item snav-hidden" id="snavItemAdminRecursos">Solicitudes de recursos</a>
+              <a href="https://marianosevilla.com/mis-solicitudes-fiscales" class="snav-dd-item snav-hidden" id="snavItemMisSolicitudes">Mis solicitudes fiscales</a>
+              <a href="https://marianosevilla.com/admin/contactos"          class="snav-dd-item snav-hidden" id="snavItemAdminContactos">Contactos</a>
               <div class="snav-dd-divider"></div>
-              <button class="snav-dd-item danger" id="snavBtnLogout" role="menuitem">Cerrar sesión</button>
+              <button type="button" class="snav-dd-item danger" id="snavBtnLogout">Cerrar sesión</button>
             </div>
           </div>`;
   }
@@ -988,10 +1002,10 @@ body.apple-home { padding:0; }
       '/account':                   'snavItemAccount',
       '/dashboard':                 'snavItemDash',
       '/stats':                     'snavItemStats',
-      '/pricing':                   'snavItemPlanes',
       '/admin/asesoramiento':       'snavItemAdminAsesoria',
       '/admin/comunicaciones':      'snavItemAdminComms',
       '/admin/recursos':            'snavItemAdminRecursos',
+      '/admin/contactos':           'snavItemAdminContactos',
       '/mis-solicitudes-fiscales':  'snavItemMisSolicitudes',
     };
     for (const [prefix, id] of Object.entries(map)) {
@@ -1031,11 +1045,12 @@ body.apple-home { padding:0; }
       avatar.setAttribute('aria-expanded', 'false');
     });
 
-    // Cerrar con Escape
+    // Enlaces nativos: Tab navega, Escape cierra y devuelve el foco al avatar.
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && dropdown.classList.contains('open')) {
         dropdown.classList.remove('open');
         avatar.setAttribute('aria-expanded', 'false');
+        avatar.focus();
       }
     });
   }
@@ -1124,6 +1139,21 @@ body.apple-home { padding:0; }
           }
         });
       } else {
+        const retry = document.getElementById('snavAuthRetry');
+        if (retry && !retry.classList.contains('snav-hidden')) {
+          const status = document.createElement('p');
+          status.className = 'snav-mobile-status';
+          status.textContent = document.getElementById('snavAuthStatus').textContent;
+          menu.appendChild(status);
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.id = 'snavMobileRetry';
+          button.className = 'snav-mobile-link';
+          button.textContent = retry.textContent;
+          button.addEventListener('click', function () { retry.click(); });
+          menu.appendChild(button);
+          return;
+        }
         const login = document.getElementById('snavBtnLogin');
         const signup = document.getElementById('snavBtnSignup');
         if (login && !login.classList.contains('snav-hidden'))
@@ -1169,19 +1199,38 @@ body.apple-home { padding:0; }
 
   // ── Actualizar estado según /api/me ───────────────────────────────────────
   async function updateAuthState() {
-    // Por defecto mostramos botones (no autenticado).
-    // Se pone a false si detectamos sesión activa.
-    let authenticated = false;
+    // Unknown access is distinct from a confirmed anonymous session.
+    const nav = document.getElementById('site-nav');
+    const retry = document.getElementById('snavAuthRetry');
+    const status = document.getElementById('snavAuthStatus');
+    nav.dataset.authState = 'loading';
+    let settled = false;
+    const waiting = setTimeout(function () {
+      if (settled) return;
+      status.textContent = 'Seguimos comprobando tu sesión. Puedes esperar o reintentar.';
+      retry.classList.remove('snav-hidden');
+      document.getElementById('snavSkeleton').classList.add('snav-hidden');
+      refreshMobileMenu();
+    }, 8000);
+    // Optional consumer contract. No account identifiers or personal data are
+    // exposed; the existing server flags remain the only source of permissions.
+    let result = { state: 'error', is_admin: false, is_fiscal_advisor: false };
 
     try {
       const r = await fetch('/exchanges-apple-preview/session.json', { credentials: 'include' });
 
       if (r.ok) {
         const d = await r.json();
+        if (!d || !Object.prototype.hasOwnProperty.call(d, 'user') ||
+            (d.user !== null && (typeof d.user !== 'object' || Array.isArray(d.user)))) {
+          throw new Error('Invalid session response');
+        }
+        result.state = d.user ? 'authenticated' : 'anonymous';
 
-        if (d && d.user) {
-          authenticated = true;
+        if (d.user) {
           const user = d.user;
+          result.is_admin = user.is_admin === true;
+          result.is_fiscal_advisor = user.is_fiscal_advisor === true;
 
           // Mostrar avatar con la inicial correcta
           const avatarWrap = document.getElementById('snavAvatarWrap');
@@ -1194,41 +1243,57 @@ body.apple-home { padding:0; }
 
           // Mostrar items según rol
           if (user.is_admin) {
-            const planes          = document.getElementById('snavItemPlanes');
             const stats           = document.getElementById('snavItemStats');
             const adminAsesoria   = document.getElementById('snavItemAdminAsesoria');
             const adminComms      = document.getElementById('snavItemAdminComms');
             const adminRecursos   = document.getElementById('snavItemAdminRecursos');
             const misSolicitudes  = document.getElementById('snavItemMisSolicitudes');
-            if (planes)         planes.classList.remove('snav-hidden');
+            const adminContactos  = document.getElementById('snavItemAdminContactos');
             if (stats)          stats.classList.remove('snav-hidden');
             if (adminAsesoria)  adminAsesoria.classList.remove('snav-hidden');
             if (adminComms)     adminComms.classList.remove('snav-hidden');
             if (adminRecursos)  adminRecursos.classList.remove('snav-hidden');
             if (misSolicitudes) misSolicitudes.classList.remove('snav-hidden');
+            if (adminContactos) adminContactos.classList.remove('snav-hidden');
           } else if (user.is_fiscal_advisor) {
             const adminAsesoria = document.getElementById('snavItemAdminAsesoria');
+            const adminRecursos = document.getElementById('snavItemAdminRecursos');
             if (adminAsesoria) adminAsesoria.classList.remove('snav-hidden');
+            if (adminRecursos) adminRecursos.classList.remove('snav-hidden');
           }
         }
       }
 
     } catch (_) {
-      // Error de red: se muestra el estado no autenticado (comportamiento correcto)
+      // Network/HTTP/JSON failures do not establish whether a session exists.
     } finally {
+      settled = true;
+      clearTimeout(waiting);
+      const retryFocused = document.activeElement === retry ||
+        document.activeElement.id === 'snavMobileRetry';
+      nav.dataset.authState = result.state;
       // Ocultar skeleton siempre (tanto si hay sesión como si no)
       const skeleton = document.getElementById('snavSkeleton');
       if (skeleton) skeleton.classList.add('snav-hidden');
 
-      // Mostrar botones solo si no hay sesión
-      if (!authenticated) {
+      // Only an explicit {user:null} response shows anonymous account links.
+      if (result.state === 'anonymous') {
         const btnLogin  = document.getElementById('snavBtnLogin');
         const btnSignup = document.getElementById('snavBtnSignup');
         if (btnLogin)  btnLogin.classList.remove('snav-hidden');
         if (btnSignup) btnSignup.classList.remove('snav-hidden');
       }
+      status.textContent = result.state === 'error' ? 'No podemos comprobar tu sesión. Vuelve a intentarlo.' : '';
+      retry.classList.toggle('snav-hidden', result.state !== 'error');
       refreshMobileMenu();
+      if (retryFocused) {
+        const target = window.innerWidth <= 1200 ? document.getElementById('snavMenuToggle') :
+          result.state === 'authenticated' ? document.getElementById('snavAvatar') :
+          result.state === 'anonymous' ? document.getElementById('snavBtnLogin') : retry;
+        if (target) target.focus({ preventScroll: true });
+      }
     }
+    return result;
   }
 
   // ── Init principal ────────────────────────────────────────────────────────
@@ -1251,7 +1316,8 @@ body.apple-home { padding:0; }
     initDropdown();
     initLogout();
     initMobileMenu();
-    updateAuthState();
+    document.getElementById('snavAuthRetry').addEventListener('click', function () { window.location.reload(); });
+    window.SiteNav.ready = updateAuthState();
   }
 
   // ── API pública ───────────────────────────────────────────────────────────
@@ -1341,7 +1407,7 @@ body.apple-home { padding:0; }
 <a class="apple-exchange-card" href="https://marianosevilla.com/exchanges/bit2me"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/bit2me.jpg" alt="" width="44" height="44" decoding="async"></span><h3>Bit2Me</h3></div><p>Prepara tu informe fiscal de Bit2Me con el archivo compatible.</p><span>Ver cómo generar el informe</span></a>
 <a class="apple-exchange-card" href="https://marianosevilla.com/exchanges/nexo"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/nexo.jpg" alt="" width="44" height="44" decoding="async"></span><h3>Nexo</h3></div><p>Organiza tus transacciones de Nexo y prepara tu informe FIFO.</p><span>Ver cómo generar el informe</span></a>
 <a class="apple-exchange-card" href="https://marianosevilla.com/exchanges/cryptocom"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/crypto.png" alt="" width="44" height="44" decoding="async"></span><h3>Crypto.com</h3></div><p>Genera tu informe FIFO con el CSV de la App de Crypto.com.</p><span>Ver cómo generar el informe</span></a>
-<a class="apple-exchange-card" href="https://marianosevilla.com/bitget"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/bitget.png" alt="" width="44" height="44" decoding="async"></span><h3>Bitget</h3></div><p>Calcula tu FIFO de Bitget a partir del historial de operaciones spot.</p><span>Preparar informe FIFO</span></a>
+<a class="apple-exchange-card" href="https://marianosevilla.com/exchanges/bitget"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/bitget.png" alt="" width="44" height="44" decoding="async"></span><h3>Bitget</h3></div><p>Calcula tu FIFO de Bitget a partir del historial de operaciones spot.</p><span>Ver cómo generar el informe</span></a>
 <a class="apple-exchange-card" href="https://marianosevilla.com/kucoin"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/kucoin.png" alt="" width="44" height="44" decoding="async"></span><h3>KuCoin</h3></div><p>Reúne tus historiales de KuCoin y prepara tu informe FIFO.</p><span>Preparar informe FIFO</span></a>
 <a class="apple-exchange-card" href="https://marianosevilla.com/mexc"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/mexc.png" alt="" width="44" height="44" decoding="async"></span><h3>MEXC</h3></div><p>Transforma tu Excel de MEXC en un informe FIFO de tus operaciones.</p><span>Preparar informe FIFO</span></a>
 <a class="apple-exchange-card" href="https://marianosevilla.com/uphold"><div class="exchanges-card-heading"><span class="exchanges-logo"><img src="/fiscal_app_export/static/images/uphold.png" alt="" width="44" height="44" decoding="async"></span><h3>Uphold</h3></div><p>Calcula tus ganancias y pérdidas de Uphold a partir del CSV.</p><span>Preparar informe FIFO</span></a></div>
@@ -1358,7 +1424,7 @@ body.apple-home { padding:0; }
 </div></section>
 <section class="exchanges-section exchanges-faq" aria-labelledby="faq-title"><div class="apple-container">
 <div class="exchanges-heading"><h2 id="faq-title">Antes de importar, resuelve tus dudas.</h2><p>Archivos, compatibilidad y alcance del informe fiscal.</p></div>
-<div class="apple-faq-list"><details class="apple-faq-item"><summary>¿Qué archivo necesito y cómo lo exporto?</summary><div class="apple-faq-answer"><p>Consulta el formato de tu exchange antes de empezar: no todos los CSV contienen la misma información. Las siete guías del catálogo son públicas; las otras cuatro opciones abren la herramienta correspondiente, que requiere iniciar sesión y muestra las instrucciones.</p><p>MEXC utiliza Excel en formato XLS o XLSX, no CSV. Crypto.com utiliza el historial de la App; esta compatibilidad no equivale a unificar los archivos de la App y de Crypto.com Exchange. En Bit2Me, utiliza el formato que ofrezca la herramienta: no conviertas un Excel a CSV por tu cuenta.</p></div></details>
+<div class="apple-faq-list"><details class="apple-faq-item"><summary>¿Qué archivo necesito y cómo lo exporto?</summary><div class="apple-faq-answer"><p>Consulta el formato de tu exchange antes de empezar: no todos los CSV contienen la misma información. Las ocho guías del catálogo son públicas; las otras tres opciones abren la herramienta correspondiente, que requiere iniciar sesión y muestra las instrucciones.</p><p>MEXC utiliza Excel en formato XLS o XLSX, no CSV. Crypto.com utiliza el historial de la App; esta compatibilidad no equivale a unificar los archivos de la App y de Crypto.com Exchange. En Bit2Me, utiliza el formato que ofrezca la herramienta: no conviertas un Excel a CSV por tu cuenta.</p></div></details>
 <details class="apple-faq-item"><summary>¿Necesito todo el historial o solo el año que declaro?</summary><div class="apple-faq-answer"><p>Necesitas también las adquisiciones de años anteriores que permitan determinar el coste de las unidades transmitidas. Exporta el historial desde el inicio y comprueba las fechas que incluye cada archivo. Si tu exchange limita el período de exportación, sigue su guía para preparar los datos sin perder operaciones ni duplicarlas.</p><p>No elimines las compras antiguas solo porque no pertenecen al ejercicio que quieres revisar. <a href="https://marianosevilla.com/metodo-fifo-criptomonedas">Consultar cómo se aplica FIFO →</a></p></div></details>
 <details class="apple-faq-item"><summary>¿Puedo unir varios exchanges en un único informe?</summary><div class="apple-faq-answer"><p>Actualmente el análisis se realiza por exchange. Los informes separados no equivalen a un FIFO global consolidado de todas tus plataformas y carteras. Si has movido una misma criptomoneda entre ellas, hay que revisar el historial conjunto y los costes de adquisición antes de preparar la declaración.</p><p>Subir varios archivos de KuCoin o Bitget permite incorporar distintos historiales de esa misma plataforma; no mezcla exchanges diferentes. Si necesitas revisar el conjunto, <a href="https://marianosevilla.com/pedir-asesoramiento">solicita asesoramiento fiscal</a>.</p></div></details>
 <details class="apple-faq-item"><summary>¿Cómo funcionan los varios archivos de Bitget y KuCoin?</summary><div class="apple-faq-answer"><p>En Bitget, el historial de operaciones spot es el archivo principal; puedes añadir el historial de depósitos y retiros. En KuCoin, aporta los historiales que correspondan a tu actividad: cuenta de trading, cuenta de financiación, órdenes fiat y depósitos. Sigue las indicaciones del formulario para comprobar qué archivos ha reconocido.</p><p>Estos flujos son específicos de cada plataforma. No adjuntes historiales de otros exchanges ni des por incluida una operación solo por haber subido un archivo.</p></div></details>
@@ -1424,77 +1490,7 @@ body.apple-home { padding:0; }
   const signup = document.getElementById('snavBtnSignup');
   if (signup) signup.textContent = 'Crear cuenta';
 
-  // A delayed session lookup must not block public navigation. This fallback
-  // adds ordinary links only; the shared script still owns session and roles.
-  const accessNav = document.getElementById('site-nav');
-  const skeleton = document.getElementById('snavSkeleton');
-  const login = document.getElementById('snavBtnLogin');
-  const accessRight = accessNav && accessNav.querySelector('.snav-right');
-  if (accessNav && skeleton && login && signup && accessRight &&
-      !skeleton.classList.contains('snav-hidden') && typeof MutationObserver !== 'undefined') {
-    const fallbacks = [];
-    let fallbackTimer;
-    let fallbackFocus = null;
-    function trackFallbackFocus(event) {
-      const entry = fallbacks.find(item => item.node.contains(event.target));
-      fallbackFocus = entry ? { entry: entry, link: event.target } : null;
-    }
-    document.addEventListener('focusin', trackFallbackFocus);
-    function attachFallbacks() {
-      const lostFocus = fallbackFocus && document.activeElement === document.body &&
-        !accessNav.contains(fallbackFocus.link) ? fallbackFocus.link : null;
-      fallbacks.forEach(function (entry) {
-        if (entry.node.parentElement !== entry.parent) entry.parent.appendChild(entry.node);
-      });
-      if (lostFocus) lostFocus.focus({ preventScroll: true });
-    }
-    const accessObserver = new MutationObserver(function () {
-      if (!skeleton.classList.contains('snav-hidden')) {
-        attachFallbacks();
-        return;
-      }
-      clearTimeout(fallbackTimer);
-      accessObserver.disconnect();
-      const focused = document.activeElement;
-      const previous = focused === document.body && fallbackFocus &&
-        !accessNav.contains(fallbackFocus.link) ? fallbackFocus : null;
-      const entry = fallbacks.find(item => item.node.contains(focused)) || (previous && previous.entry);
-      const href = entry && (previous ? previous.link : focused).getAttribute('href');
-      document.removeEventListener('focusin', trackFallbackFocus);
-      fallbacks.forEach(item => item.node.remove());
-      accessNav.classList.remove('apple-access-waiting');
-      if (entry) {
-        const panel = document.getElementById('snavAvatarWrap');
-        const authenticated = panel && !panel.classList.contains('snav-hidden');
-        let target;
-        if (authenticated) target = document.getElementById(entry.mobile ? 'snavMenuToggle' : 'snavAvatar');
-        else if (entry.mobile) {
-          target = Array.from(entry.parent.querySelectorAll('a')).find(link => link.getAttribute('href') === href);
-        } else target = href === login.getAttribute('href') ? login : signup;
-        if (target) target.focus({ preventScroll: true });
-      }
-    });
-    accessObserver.observe(accessNav, { subtree: true, childList: true, attributes: true, attributeFilter: ['class'] });
-    fallbackTimer = setTimeout(function () {
-      if (skeleton.classList.contains('snav-hidden')) return;
-      const mobileMenu = document.getElementById('snavMobileMenu');
-      [accessRight, mobileMenu].filter(Boolean).forEach(function (parent) {
-        const mobile = parent === mobileMenu;
-        const node = document.createElement('div');
-        node.className = 'apple-access-fallback ' + (mobile ? 'apple-access-mobile' : 'apple-access-desktop');
-        [login, signup].forEach(function (original, index) {
-          const link = document.createElement('a');
-          link.href = original.getAttribute('href');
-          link.textContent = original.textContent;
-          link.className = mobile ? 'snav-mobile-link' + (index ? ' snav-mobile-link-primary' : '') : original.className.replace('snav-hidden', '').trim();
-          node.appendChild(link);
-        });
-        fallbacks.push({ node: node, parent: parent, mobile: mobile });
-      });
-      attachFallbacks();
-      accessNav.classList.add('apple-access-waiting');
-    }, 4000);
-  }
+  // Shared nav.js owns pending/error/anonymous access states on every page.
 
   // Demonstration dates follow the previous tax year in Spain. These nodes
   // belong only to the fictitious report; no user/report data is read.
@@ -1580,5 +1576,4 @@ body.apple-home { padding:0; }
     }, true);
   }
 })();
-
 </script></body></html>

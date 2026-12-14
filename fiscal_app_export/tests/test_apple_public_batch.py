@@ -66,7 +66,7 @@ def test_security_and_cancellation_content():
 
 
 def test_exchange_ctas_follow_approved_fifo_structure():
-    for name in ("binance","bitvavo","kraken","coinbase","nexo","cryptocom","bit2me"):
+    for name in ("binance","bitvavo","kraken","coinbase","nexo","cryptocom","bit2me","bitget"):
         html=get(f"exchanges/{name}.html")
         assert 'class="cta-micro-text"' not in html,name
         blocks=html.split('<div class="cta-mid asistencia-block">')
@@ -84,7 +84,7 @@ def test_exchange_ctas_follow_approved_fifo_structure():
 
 
 def test_exchange_first_content_block_is_initial_cta():
-    for slug in ("binance","bitvavo","kraken","coinbase","nexo","cryptocom","bit2me"):
+    for slug in ("binance","bitvavo","kraken","coinbase","nexo","cryptocom","bit2me","bitget"):
         html=get(f"exchanges/{slug}.html")
         assert re.search(r'<div class="content-main prose apple-assistance">\s*<div class="asistencia-block">',html),slug
     html=get("exchanges/coinbase.html")
