@@ -114,8 +114,9 @@ def run_bitvavo_guide_apple(origin, cookie_name, cookie_value):
                     assert page.locator(".faq-item").count() == 6
                     assert page.locator('a[href="/bitvavo"]').count() == 4
                     assert page.locator(
-                        '.cta-final a[href="/asesoramiento-fiscal-criptomonedas"]'
+                        '.cta-final a[href="/bitvavo"].btn-asistencia'
                     ).count() == 1
+                    assert page.locator(".cta-final .asistencia-block a").count() == 1
                     assert page.locator('.sidebar a[href="/exchanges/binance"]').count() == 1
                     assert page.locator('a[href="/modelo-721-criptomonedas"]').count() >= 1
                     assert page.locator('a[href="/privacidad"]').count() == 1

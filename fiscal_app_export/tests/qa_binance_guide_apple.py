@@ -119,8 +119,9 @@ def run_binance_guide_apple(origin, cookie_name, cookie_value):
                     assert page.locator('#informe-fiscal-binance time[datetime="2026-12-12"]').count() == 1
                     assert kinds["Article"]["dateModified"] == "2026-12-12"
                     assert page.locator(
-                        '.cta-final a[href="/asesoramiento-fiscal-criptomonedas"]'
+                        '.cta-final a[href="/binance"].btn-asistencia'
                     ).count() == 1
+                    assert page.locator(".cta-final .asistencia-block a").count() == 1
                     assert page.locator('.content-main a[href="/exchanges/bitvavo"]').count() >= 1
                     assert page.locator('a[href="/modelo-721-criptomonedas"]').count() >= 1
                     assert page.locator('a[href="/privacidad"]').count() == 1

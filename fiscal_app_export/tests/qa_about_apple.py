@@ -47,6 +47,8 @@ def structure(page,width,js=True,preview=False):
     assert 'comisión por la intermediación' in body
     assert page.locator('.about-help .apple-button').get_attribute('href')=='/pedir-asesoramiento'
     assert '→' not in page.locator('.about-help-actions').inner_text()
+    assert page.locator('.about-help .asistencia-block a').count()==1
+    assert page.locator('.about-help .asistencia-bullets > li').count()==3
     data=json.loads(page.locator('script[type="application/ld+json"]').text_content())
     assert data['@type']=='AboutPage'
     assert [p['name'] for p in data['mainEntity']]==['Mariano Sevilla','Rafael Ramos Martínez']
