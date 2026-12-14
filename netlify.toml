@@ -10,3 +10,7 @@
   [headers.values]
     X-Frame-Options = "SAMEORIGIN"
     X-XSS-Protection = "1; mode=block"
+
+# Only Deploy Previews: expose the shared public guide assets at Flask's /static URL.
+[context.deploy-preview]
+  command = "mkdir -p static && cp fiscal_app_export/static/nav.css fiscal_app_export/static/nav.js fiscal_app_export/static/landing_apple.css fiscal_app_export/static/landing_apple.js fiscal_app_export/static/exchange_guide_apple.css fiscal_app_export/static/apple-touch-icon.png fiscal_app_export/static/favicon-32x32.png fiscal_app_export/static/favicon-16x16.png fiscal_app_export/static/favicon.ico fiscal_app_export/static/site.webmanifest static/"

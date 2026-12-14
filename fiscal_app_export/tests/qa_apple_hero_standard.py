@@ -38,6 +38,22 @@ def cta_bottom_gap(page):
 def compare_mid_cta(page,reference,width,name):
     card=mid_cta(page)
     selector=".content-main.prose > .cta-mid"
+    if name == "nexo":
+        first = page.locator(".content-main.prose > .asistencia-block:not(.cta-mid)")
+        cards = page.locator("main .asistencia-block")
+        assert cards.count() == 3
+        for panel in cards.all():
+            assert panel.evaluate("e=>e.innerHTML.trim()") == first.evaluate("e=>e.innerHTML.trim()")
+            assert panel.locator("a").count() == 1
+            assert panel.locator("a").inner_text().strip() == "Generar informe fiscal"
+            assert panel.locator("a").get_attribute("href") == "/nexo"
+            assert panel.evaluate("e=>e.scrollWidth<=e.clientWidth+1")
+        assert page.locator(".cta-final .cta-micro").count() == 0
+        headers = page.locator("th.nexo-nowrap")
+        assert headers.count() == 2
+        for header in headers.all():
+            assert header.evaluate("e=>{const r=document.createRange();r.selectNodeContents(e);return r.getClientRects().length===1 && r.getBoundingClientRect().width<=e.clientWidth}")
+        return
     assert card.evaluate("e=>Array.from(e.children,c=>c.tagName+':'+c.className).join('|')")==mid_cta(reference).evaluate("e=>Array.from(e.children,c=>c.tagName+':'+c.className).join('|')"),(name,width,"CTA structure")
     assert card.locator(".cta-micro-text").count()==0
     assert page.locator(".sidebar-note").count()==0
