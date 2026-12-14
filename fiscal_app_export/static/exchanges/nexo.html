@@ -616,6 +616,14 @@ details[open] .faq-q::after { transform: rotate(45deg); }
 </style>
 <link rel="stylesheet" href="/static/landing_apple.css">
 <link rel="stylesheet" href="/static/exchange_guide_apple.css">
+<style>
+  /* Keep short column labels intact; the existing table wrapper scrolls on mobile. */
+  .apple-guide-nexo .files-table th.nexo-nowrap {
+    white-space: nowrap;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
+</style>
 </head>
 <body class="apple-home apple-exchange-guide apple-guide-nexo">
 <a class="apple-skip" href="#contenido">Saltar al contenido</a>
@@ -704,7 +712,7 @@ details[open] .faq-q::after { transform: rotate(45deg); }
 
         <h2>Tarjeta Nexo: fiscalidad en modo débito y crédito</h2>
         <p>La <a href="https://nexo.com/es-es/crypto-card">tarjeta Nexo</a> permite elegir dos modalidades. La diferencia es decisiva para preparar el informe fiscal:</p>
-        <div class="files-table-wrap"><table class="files-table"><thead><tr><th>Modalidad</th><th>Qué ocurre</th><th>Qué revisar en el IRPF</th></tr></thead><tbody>
+        <div class="files-table-wrap"><table class="files-table"><thead><tr><th class="nexo-nowrap">Modalidad</th><th>Qué ocurre</th><th>Qué revisar en el IRPF</th></tr></thead><tbody>
           <tr><td>Débito</td><td>Se convierte el activo utilizado para financiar el pago.</td><td>Si se transmiten criptomonedas, calcula su ganancia o pérdida FIFO.</td></tr>
           <tr><td>Crédito</td><td>Se utiliza una línea de préstamo garantizada con criptomonedas.</td><td>El préstamo no es una venta por sí mismo; revisa amortizaciones con cripto y liquidaciones.</td></tr>
         </tbody></table></div>
@@ -736,7 +744,7 @@ details[open] .faq-q::after { transform: rotate(45deg); }
                 <th>Archivo</th>
                 <th>Ruta en Nexo</th>
                 <th>Contenido</th>
-                <th>Formato</th>
+                <th class="nexo-nowrap">Formato</th>
               </tr>
             </thead>
             <tbody>
@@ -827,19 +835,20 @@ details[open] .faq-q::after { transform: rotate(45deg); }
 
         <!-- CTA mid-page -->
         <div class="cta-mid asistencia-block">
-          <h2 class="asistencia-badge">INFORME FIFO NEXO</h2>
-          <p><strong>Genera tu informe fiscal de Nexo</strong>
-Genera tu informe FIFO y revisa los resultados antes de presentar la Renta.</p>
-          <ul class="cta-benefits asistencia-bullets">
-            <li>✓ Registro de intereses y Earn</li>
-            <li>✓ Trata los swaps como permutas</li>
-            <li>✓ Genera PDF descargable</li>
-          </ul>
-          <div class="cta-buttons apple-hero-actions">
-            <a href="/nexo" class="btn-cta btn-asistencia">Subir CSV de Nexo</a>
-            <a href="/asesoramiento-fiscal-criptomonedas" class="btn-outline apple-text-link">Solicitar asesoramiento fiscal</a>
-          </div>
-        </div>
+      <h2 class="asistencia-badge">INFORME FIFO NEXO</h2>
+      <p>
+        <strong>Genera tu informe FIFO de Nexo</strong>
+        Sube el CSV compatible de Nexo y obtén un informe FIFO en PDF para revisar.
+      </p>
+      <ul class="asistencia-bullets">
+        <li>✓ Registro de intereses y Earn</li>
+        <li>✓ Swaps tratados como permutas</li>
+        <li>✓ PDF descargable para Hacienda</li>
+      </ul>
+      <a href="/nexo" class="btn-asistencia">
+        Generar informe fiscal
+      </a>
+    </div>
 
         <h2>Preguntas frecuentes sobre Nexo y Hacienda</h2>
 
@@ -925,21 +934,20 @@ Genera tu informe FIFO y revisa los resultados antes de presentar la Renta.</p>
     <div class="content-grid">
       <div class="content-main apple-assistance">
         <div class="cta-mid asistencia-block">
-          <h2 class="asistencia-badge">INFORME FIFO NEXO</h2>
-          <p><strong>Genera tu informe fiscal de Nexo hoy</strong>
-Sube tu CSV compatible y descarga un informe FIFO para revisar.</p>
-          <ul class="cta-benefits asistencia-bullets">
-            <li>✓ CSV de Nexo</li>
-            <li>✓ Método FIFO automático</li>
-            <li>✓ PDF descargable</li>
-          </ul>
-          <div class="cta-buttons apple-hero-actions">
-            <a href="/nexo" class="btn-cta btn-asistencia">Subir CSV de Nexo</a>
-            <a href="/asesoramiento-fiscal-criptomonedas" class="btn-outline apple-text-link">Solicitar asesoramiento fiscal</a>
-          </div>
-          
-        </div>
-<p class="cta-micro">Supervisado por <a href="/about" class="cta-economist-link">Rafael Ramos Martínez</a>, economista colegiado nº&nbsp;4.579 · Colegio de Economistas de Valencia</p>
+      <h2 class="asistencia-badge">INFORME FIFO NEXO</h2>
+      <p>
+        <strong>Genera tu informe FIFO de Nexo</strong>
+        Sube el CSV compatible de Nexo y obtén un informe FIFO en PDF para revisar.
+      </p>
+      <ul class="asistencia-bullets">
+        <li>✓ Registro de intereses y Earn</li>
+        <li>✓ Swaps tratados como permutas</li>
+        <li>✓ PDF descargable para Hacienda</li>
+      </ul>
+      <a href="/nexo" class="btn-asistencia">
+        Generar informe fiscal
+      </a>
+    </div>
       </div>
     </div>
   </div>
