@@ -5564,6 +5564,12 @@ def exchanges_bit2me():
     return send_from_directory("static/exchanges", "bit2me.html")
 
 
+@app.route("/exchanges/bitget", strict_slashes=False)
+@limiter.exempt
+def exchanges_bitget():
+    return send_from_directory("static/exchanges", "bitget.html")
+
+
 @app.route("/bienes-homogeneos-criptomonedas", strict_slashes=False)
 @limiter.exempt
 def bienes_homogeneos_criptomonedas():

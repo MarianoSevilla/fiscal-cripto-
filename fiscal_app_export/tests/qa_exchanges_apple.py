@@ -67,6 +67,10 @@ def structure(page,width,js=True,preview=False):
     assert [x['name'] for x in items]==names
     assert [x['position'] for x in items]==list(range(1,12))
     assert not any(x.get('url','').endswith('/exchanges/kucoin') for x in items)
+    # SEO-019: Bitget's public guide must be linked from the card and the schema,
+    # in both the production route and the isolated preview route.
+    assert cards.filter(has_text='Bitget').get_attribute('href')=='/exchanges/bitget'
+    assert any(x.get('url','').endswith('/exchanges/bitget') for x in items)
 
 def run_exchanges_apple(browser,origin):
     art=Path('qa-artifacts');art.mkdir(exist_ok=True);cases=0

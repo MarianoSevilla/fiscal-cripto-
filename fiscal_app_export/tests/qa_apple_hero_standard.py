@@ -7,7 +7,7 @@ from qa_home_redesign import WIDTHS, context
 from qa_advisory_apple import styles
 from qa_apple_panel_standard import assert_home_panels
 
-GUIDES=("binance","bit2me","bitvavo","coinbase","kraken","nexo","cryptocom")
+GUIDES=("binance","bit2me","bitvavo","coinbase","kraken","nexo","cryptocom","bitget")
 REF="/como-funciona"
 ART=Path("qa-artifacts")
 
