@@ -117,8 +117,9 @@ def run_kraken_guide_apple(origin, cookie_name, cookie_value):
                     assert page.locator(".faq-item").count() == 6
                     assert page.locator('a[href="/kraken"]').count() == 4
                     assert page.locator(
-                        '.cta-final a[href="/asesoramiento-fiscal-criptomonedas"]'
+                        '.cta-final a[href="/kraken"].btn-asistencia'
                     ).count() == 1
+                    assert page.locator(".cta-final .asistencia-block a").count() == 1
                     assert page.locator('a[href="/privacidad"]').count() == 1
                     # 04-A1: el hero verde contiene solo textos editoriales;
                     # el bloque CTA está en el área blanca anterior al artículo.

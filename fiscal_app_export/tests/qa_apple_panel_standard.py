@@ -28,7 +28,8 @@ def assert_home_panels(page,home,width,name,expected):
             assert css(a,props)==css(b,props),(name,width,i,selector,css(a,props),css(b,props))
         assert card.locator(":scope > .asistencia-bullets > li").count()==3
         buttons=card.locator(".btn-asistencia")
-        assert buttons.count()>=1
+        assert buttons.count()==1 and card.locator("a").count()==1,(name,width,i,"one CTA")
+        assert card.locator(":scope > a.btn-asistencia").count()==1,(name,width,i,"direct CTA")
         props=["font-family","font-size","font-weight","line-height","min-height","border-radius","border-top-color","padding-top","padding-bottom","padding-left","padding-right","background-color","color","text-decoration-line"]
         for button in buttons.all():
             assert css(button,props)==css(canonical.locator(".btn-asistencia"),props),(name,width,i,"button",css(button,props),css(canonical.locator(".btn-asistencia"),props))
