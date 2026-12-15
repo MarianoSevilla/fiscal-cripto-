@@ -234,6 +234,15 @@ for _ in range(2):
 assert other_client.get(report_url).status_code == 404
 with app.app_context():
     assert balance(owner_id) == {"available": 180, "reserved": 0, "frozen": False}
+    from credit_usage import credit_usage
+    usage = credit_usage(owner_id)
+    assert (usage["bought"], usage["used"], usage["available"], usage["reserved"]) == (230, 50, 180, 0), usage
+    assert usage["purchases"][0]["available"] == 230
+    assert usage["usages"][0]["available"] == 180
+    assert usage["exchanges"][0]["amount"] == 50
+    assert credit_usage(other_id)["used"] == 0
+assert owner_client.get("/uso").status_code == 200
+
     persisted_definitive = db.session.get(CreditAnalysis, definitive_id)
     assert persisted_definitive.status == "consumed"
     assert persisted_definitive.execution_started_at is not None
@@ -504,3 +513,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

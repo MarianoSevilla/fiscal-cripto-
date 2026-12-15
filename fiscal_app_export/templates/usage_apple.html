@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ 'Comprar créditos' if show_buy else 'Uso' }} | Mariano Sevilla</title>
+<meta name="robots" content="noindex, nofollow">
+<link rel="icon" href="/static/favicon.ico">
+<link rel="stylesheet" href="/static/nav.css"><link rel="stylesheet" href="/static/landing_apple.css">
+<link rel="stylesheet" href="/static/account_apple.css"><link rel="stylesheet" href="/static/como_funciona_apple.css">
+<link rel="stylesheet" href="/static/usage_apple.css">
+<script src="/static/landing_apple.js" defer></script><script src="/static/usage_apple.js" defer></script>
+</head>
+<body class="apple-home apple-account apple-how-page">
+<a class="apple-skip" href="#contenido">Saltar al contenido</a>
+<nav id="site-nav">
+  <div class="snav-inner">
+    <a href="/" class="snav-logo">mariano<span>sevilla</span>.com</a>
+    <ul class="snav-links">
+      <li><a href="/herramientas">Herramientas</a></li>
+      <li><a href="/como-funciona">Cómo funciona</a></li>
+      <li><a href="/recursos">Recursos</a></li>
+      <li><a href="/faq">FAQ</a></li>
+      <li><a href="/contacto">Contacto</a></li>
+    </ul>
+    <div class="snav-right">
+      <div class="snav-skeleton" aria-hidden="true"></div>
+    </div>
+  </div>
+</nav>
+<script src="/static/nav.js"></script>
+<main id="contenido" tabindex="-1">
+<section class="how-intro"><div class="apple-container">
+<h1 id="pageTitle">{{ 'Comprar créditos' if show_buy else 'Uso' }}</h1>
+<p class="how-lead">{{ 'Selecciona los créditos que necesitas para tus informes FIFO.' if show_buy else 'Consulta y gestiona tus créditos FIFO.' }}</p>
+</div></section>
+<div class="apple-container credit-content">
+{% if not usage %}
+<section class="section" id="loadError"><h2 class="section-title">No podemos consultar tus créditos</h2>
+<p class="credit-muted">Tu saldo no se ha podido confirmar. Inténtalo de nuevo más tarde.</p>
+<a class="btn btn-muted" href="{{ url_for('credits.usage_page') }}">Reintentar</a></section>
+{% elif show_buy %}
+<a class="credit-back" href="{{ url_for('credits.usage_page') }}">← Volver a Uso</a>
+<section class="section credit-purchase-intro">
+<h2 class="section-title">Elige tu paquete</h2>
+<p class="credit-muted">Los créditos se incorporan a tu saldo cuando se confirma el pago.</p>
+{% if not sales_available %}
+<p class="form-msg" id="salesMessage">{% if usage.frozen %}No puedes comprar créditos mientras tu saldo esté en revisión.{% else %}Las compras de créditos están temporalmente desactivadas. Los precios que se muestran no constituyen una oferta activa.{% endif %}</p>
+{% endif %}
+<div class="apple-catalog-grid credit-packs">
+{% for package in packages %}
+<article class="apple-exchange-card"><h3>{{ package.label }}</h3><p class="credit-muted">{{ package.credits }} créditos</p>
+<div class="credit-pack-price">{{ package.price }}</div>
+<button class="btn btn-accent" type="button" data-package="{{ package.key }}"{% if not sales_available %} disabled{% endif %}>Seleccionar</button></article>
+{% endfor %}
+</div>
+<p id="selection" class="form-msg" role="status" hidden></p>
+</section>
+{% else %}
+{% if test_mode %}<p class="form-msg credit-demo-status" role="status">Sistema de créditos en modo de prueba. Las compras reales no están activadas.</p>{% endif %}
+{% if usage.frozen %}<p class="form-msg err credit-demo-status" role="status"><strong>Saldo temporalmente bloqueado.</strong> Hay una operación pendiente de revisión. No puedes comprar ni utilizar créditos hasta que se resuelva. <a href="/contacto">Contactar con soporte</a>.</p>{% endif %}
+<section class="section usage-overview" aria-label="Resumen de créditos">
+<div class="usage-kpis">
+<a class="usage-kpi" id="purchasedCard" href="{{ url_for('credits.usage_page',detail='purchase' if detail != 'purchase' else None) }}" aria-expanded="{{ 'true' if detail == 'purchase' else 'false' }}" aria-controls="purchaseHistory"><span class="usage-kpi-label">Créditos comprados <span class="usage-kpi-chevron" aria-hidden="true">⌄</span></span><strong class="usage-kpi-value" id="purchased">{{ usage.bought }}</strong></a>
+<a class="usage-kpi" id="usedCard" href="{{ url_for('credits.usage_page',detail='usage' if detail != 'usage' else None) }}" aria-expanded="{{ 'true' if detail == 'usage' else 'false' }}" aria-controls="usageHistory"><span class="usage-kpi-label">Créditos utilizados <span class="usage-kpi-chevron" aria-hidden="true">⌄</span></span><strong class="usage-kpi-value" id="used">{{ usage.used }}</strong></a>
+<div class="usage-kpi usage-kpi-available"><span class="usage-kpi-label">Créditos disponibles</span><strong class="usage-kpi-value" id="available">{{ usage.available }}</strong></div>
+</div>
+<div class="usage-meter" id="usageMeter" role="img" aria-label="{{ usage.used_pct }} % utilizado, {{ usage.reserved_pct }} % reservado, {{ usage.available_pct }} % disponible">
+<div class="usage-meter-part usage-meter-used" style="width:{{ usage.used_width }}%"></div><div class="usage-meter-part usage-meter-reserved" style="width:{{ usage.reserved_width }}%"></div><div class="usage-meter-part usage-meter-available" style="width:{{ usage.available_width }}%"></div></div>
+<div class="usage-meter-labels"><p>{{ usage.used_pct }} % utilizado</p>{% if usage.reserved %}<p>{{ usage.reserved_pct }} % reservado</p>{% endif %}<p>{{ usage.available_pct }} % disponible</p></div>
+{% if usage.reserved %}<p class="form-msg usage-alert" role="status">{% if usage.frozen %}Hay {{ usage.reserved }} créditos pendientes de revisión. No están incluidos en tu saldo disponible.{% else %}Tienes {{ usage.reserved }} créditos reservados temporalmente mientras se procesa tu informe FIFO.{% endif %}</p>{% endif %}
+<a class="apple-button usage-purchase-action" href="{{ url_for('credits.usage_page',buy=1) }}">Comprar créditos</a>
+</section>
+
+{% macro pagination(kind, number, count) -%}
+{% if count > page_size or number > 1 %}
+<div class="credit-pagination"><p class="credit-muted">Página {{ number }}</p><div class="credit-pager-buttons">
+{% if number > 1 %}<a class="btn btn-muted" href="{{ url_for('credits.usage_page',detail=kind,page=number-1) }}">Anterior</a>{% endif %}
+{% if number * page_size < count %}<a class="btn btn-muted" href="{{ url_for('credits.usage_page',detail=kind,page=number+1) }}">Siguiente</a>{% endif %}
+</div></div>
+{% endif %}
+{%- endmacro %}
+<section class="section" id="purchaseHistory" aria-labelledby="purchaseHistoryTitle"{% if detail != 'purchase' %} hidden{% endif %}>
+<div class="credit-actions"><h2 class="section-title" id="purchaseHistoryTitle">Historial de compras</h2></div>
+{% if usage.purchases %}
+<table class="usage-table"><thead><tr><th scope="col" class="purchase-date">Fecha de compra</th><th scope="col" class="num">Importe (€)</th><th scope="col" class="num">Créditos comprados</th><th scope="col" class="num">Créditos disponibles</th></tr></thead><tbody>
+{% for row in usage.purchases %}
+<tr><td data-label="Fecha de compra">{{ row.date }}</td><td class="num" data-label="Importe (€)">{{ row.price }}{% if row.under_review %}<small>Compra en revisión</small>{% endif %}</td><td class="num" data-label="Créditos comprados">{{ row.amount }}</td><td class="num" data-label="Créditos disponibles">{{ row.available }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p class="credit-muted usage-history-empty">{{ 'No hay compras en esta página.' if usage.purchase_count else 'Aún no has realizado compras de créditos.' }}</p>{% endif %}
+{{ pagination('purchase', purchase_page, usage.purchase_count) }}
+</section>
+
+<section class="section" id="usageHistory" aria-labelledby="usageHistoryTitle"{% if detail != 'usage' %} hidden{% endif %}>
+<div class="credit-actions"><h2 class="section-title" id="usageHistoryTitle">Historial de uso</h2></div>
+{% if usage.usages %}
+<table class="usage-table"><thead><tr><th scope="col" class="usage-date">Fecha</th><th scope="col" class="usage-type">Tipo de informe</th><th scope="col">Exchange</th><th scope="col" class="num">Créditos utilizados</th><th scope="col" class="num">Créditos disponibles</th></tr></thead><tbody>
+{% for row in usage.usages %}
+<tr><td data-label="Fecha">{{ row.date }}</td><td data-label="Tipo de informe">{{ row.report }}</td><td data-label="Exchange">{{ row.exchange }}</td><td class="num" data-label="Créditos utilizados">{{ row.amount }}</td><td class="num" data-label="Créditos disponibles">{{ row.available }}</td></tr>
+{% endfor %}
+</tbody></table>
+{% else %}<p class="credit-muted usage-history-empty">{{ 'No hay movimientos en esta página.' if usage.usage_count else 'Aún no has utilizado créditos.' }}</p>{% endif %}
+{{ pagination('usage', usage_page, usage.usage_count) }}
+{% if usage.exchanges %}
+<div class="usage-breakdown" id="usageBreakdown"><h3 class="section-title">Uso por exchange</h3>
+{% for exchange in usage.exchanges %}
+<div class="usage-breakdown-row"><span>{{ exchange.name }}</span><div class="usage-breakdown-track" aria-hidden="true"><div class="usage-breakdown-fill" style="width:{{ exchange.width }}%"></div></div><span>{{ exchange.amount }} créditos</span></div>
+{% endfor %}
+<div class="usage-breakdown-total"><span>Total utilizado</span><span>{{ usage.used }} créditos</span></div>
+</div>
+{% endif %}
+</section>
+{% endif %}
+</div></main>
+<footer class="apple-footer">
+  <div class="apple-container">
+    <div class="apple-footer-top">
+      <div class="apple-footer-brand">
+        <a href="/" class="apple-footer-logo">mariano<span>sevilla</span>.com</a>
+        <p>Informes FIFO de criptomonedas.</p>
+      </div>
+      <nav aria-labelledby="apple-footer-explore">
+        <h2 id="apple-footer-explore">Explorar</h2>
+        <ul>
+          <li><a href="/herramientas">Herramientas</a></li>
+          <li><a href="/como-funciona">Cómo funciona</a></li>
+          <li><a href="/exchanges">Exchanges compatibles</a></li>
+        </ul>
+      </nav>
+      <nav aria-labelledby="apple-footer-help">
+        <h2 id="apple-footer-help">Ayuda</h2>
+        <ul>
+          <li><a href="/faq">Preguntas frecuentes</a></li>
+          <li><a href="/contacto">Contacto</a></li>
+          <li><a href="/about">Equipo</a></li>
+        </ul>
+      </nav>
+    </div>
+    <div class="apple-footer-legal">
+      <p class="apple-footer-disclaimer">Herramienta de generación de informes FIFO para usuarios con criptomonedas. No constituye asesoramiento fiscal ni legal.</p>
+      <div class="apple-footer-bottom">
+        <p class="apple-footer-copyright">© <span class="apple-footer-year">2026</span> Mariano Sevilla</p>
+        <nav aria-label="Información legal">
+          <ul>
+            <li><a href="/privacidad">Privacidad</a></li>
+            <li><a href="/terminos">Términos</a></li>
+            <li><a href="/cookies">Cookies</a></li>
+            <li><a href="/aviso-legal">Aviso legal</a></li>
+          </ul>
+        </nav>
+      </div>
+    </div>
+  </div>
+</footer>
+</body></html>

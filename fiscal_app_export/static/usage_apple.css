@@ -1,0 +1,65 @@
+.apple-account #contenido{min-height:0}
+.credit-content{padding-block:40px 48px}
+.credit-content .section{margin-bottom:20px;min-width:0}
+.credit-muted{color:var(--muted);font-size:.9375rem;line-height:1.6}
+.usage-overview .section-title{margin-bottom:8px}
+.usage-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-block:24px}
+.usage-kpi{position:relative;display:flex;flex-direction:column;justify-content:space-between;align-items:flex-start;gap:16px;min-width:0;padding:24px;text-align:left;background:#fff;border:1px solid var(--border);border-radius:16px;color:var(--text);font:inherit;line-height:1.4}
+.usage-kpi[aria-expanded]{cursor:pointer}
+.usage-kpi[aria-expanded]:hover{border-color:var(--accent);background:#f5f7f6}
+.usage-kpi[aria-expanded="true"]{border-color:var(--accent);background:#edf5f0;box-shadow:inset 0 0 0 1px var(--accent)}
+.usage-kpi-label{display:flex;align-items:baseline;justify-content:space-between;gap:12px;width:100%;font-size:1rem}
+.usage-kpi-chevron{flex-shrink:0;color:var(--accent);font-weight:650;line-height:1}
+.usage-kpi[aria-expanded="true"] .usage-kpi-chevron{transform:rotate(180deg)}
+.usage-kpi-value{font-size:clamp(2rem,4vw,3rem);line-height:1.05;letter-spacing:-.035em;font-weight:650;font-variant-numeric:tabular-nums}
+.usage-kpi-available{background:#edf5f0;border-color:#b9d8cb;color:var(--accent)}
+.usage-kpi-available .usage-kpi-label{color:var(--text)}
+.usage-meter{height:16px;display:flex;overflow:hidden;border-radius:999px;background:var(--surface2)}
+.usage-meter-part{height:100%;min-width:0;flex-shrink:0}
+.usage-meter-used{background:var(--accent)}
+.usage-meter-available{background:#b4d7c8}
+.usage-meter-reserved{background:#82918e}
+.usage-meter-labels{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px 20px;margin-top:12px}
+.usage-meter-labels p{margin:0;color:var(--muted);font-size:.9375rem;font-variant-numeric:tabular-nums}
+.usage-purchase-action{width:100%;margin-top:24px}
+.usage-alert{margin-top:20px}
+.credit-demo-status{margin:0 0 20px}
+.credit-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.credit-actions .section-title{margin:0}
+.usage-table{width:100%;border-collapse:collapse;table-layout:fixed;margin-top:18px;font-size:.9375rem}
+.usage-table caption{text-align:left}
+.usage-table th,.usage-table td{text-align:left;padding:14px 12px;border-bottom:1px solid var(--border);vertical-align:top;overflow-wrap:anywhere}
+.usage-table th{color:var(--muted);font-weight:600;font-size:.875rem;background:#f5f7f6}
+.usage-table tbody tr:last-child td{border-bottom:0}
+.usage-table th.num,.usage-table td.num{text-align:right;font-variant-numeric:tabular-nums}
+.usage-table td.num{font-weight:650}
+.usage-table td small{display:block;color:var(--muted);font-size:.8125rem;font-weight:400}
+.usage-table .purchase-date{width:28%}
+.usage-table .usage-date{width:23%}
+.usage-table .usage-type{width:21%}
+.usage-history-empty{padding-block:20px}
+.usage-breakdown{margin-top:24px;padding-top:24px;border-top:1px solid var(--border)}
+.usage-breakdown .section-title{margin-bottom:16px}
+.usage-breakdown-row{display:grid;grid-template-columns:minmax(0,120px) minmax(0,1fr) max-content;gap:12px;align-items:center;margin-bottom:16px;min-width:0}
+.usage-breakdown-track{height:12px;background:var(--surface2);border-radius:999px;overflow:hidden}
+.usage-breakdown-fill{height:100%;background:var(--accent);border-radius:999px}
+.usage-breakdown-total{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--border);padding-top:16px;font-weight:650}
+.credit-pagination{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-top:16px;padding-top:16px;border-top:1px solid var(--border)}
+.credit-pagination .btn{width:auto;min-height:44px;padding:8px 16px}
+.credit-pager-buttons{display:flex;gap:8px;flex-wrap:wrap}
+.credit-packs{margin-top:24px}
+.credit-pack-price{font-size:clamp(1.625rem,3vw,2.25rem);font-weight:650;line-height:1.2;letter-spacing:-.025em;margin-block:12px}
+.credit-packs .btn{margin-top:16px;width:100%}
+.credit-packs .btn:disabled,.credit-pager-buttons .btn:disabled{cursor:not-allowed}
+.credit-packs .apple-exchange-card h3{margin-bottom:4px}
+.credit-back{display:inline-flex;min-height:44px;align-items:center;margin-bottom:16px;font-weight:600;text-decoration:none}
+.credit-back:hover{text-decoration:underline}
+.credit-purchase-intro{margin-bottom:20px}
+.credit-purchase-intro .section-title{margin-bottom:8px}
+@media (max-width:768px){.credit-content{padding-block:28px 40px}.usage-kpis{gap:12px}.usage-kpi{padding:16px}.usage-kpi-label{font-size:.9375rem}}
+@media (max-width:640px){.credit-content{padding-block:24px 32px}.usage-kpis{grid-template-columns:1fr;margin-block:20px}.usage-kpi{flex-direction:row;align-items:center;gap:12px}.usage-kpi-label{width:auto;flex:1;align-items:center;justify-content:flex-start}.usage-kpi-value{font-size:2rem}.usage-meter-labels p{font-size:.875rem}.usage-table,.usage-table tbody{display:block;width:100%}.usage-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.usage-table tbody tr{display:block;padding:12px 0;border-bottom:1px solid var(--border)}.usage-table tbody tr:last-child{border-bottom:0}.usage-table td,.usage-table td.num{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;text-align:right;padding:5px 0;border:0;align-items:baseline}.usage-table td::before{content:attr(data-label);text-align:left;color:var(--muted);font-size:.875rem;font-weight:400}.usage-table td>*{grid-column:2}.usage-table td small{margin-top:0}.usage-breakdown-row{grid-template-columns:minmax(0,76px) minmax(0,1fr) max-content;gap:8px;font-size:.875rem}.credit-pagination .btn{width:auto}.credit-actions{align-items:flex-start}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+
+.apple-home .usage-kpi {text-decoration:none;color:var(--text);}
+.apple-home .usage-kpi-available {color:var(--accent);}
+.usage-kpi[aria-expanded] {cursor:pointer;}

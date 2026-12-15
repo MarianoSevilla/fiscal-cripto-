@@ -22,11 +22,11 @@ APP_DIR = Path(__file__).resolve().parents[1]
 
 ROUTES = (
     "/", "/como-funciona", "/faq", "/contacto",
-    "/dashboard", "/account", "/admin/asesoramiento",
+    "/dashboard", "/account", "/uso", "/admin/asesoramiento",
     "/stats", "/mis-solicitudes-fiscales", "/admin/contactos", "/admin/recursos", "/admin/comunicaciones",
 )
 PRIVATE_PAGES = (
-    "/dashboard", "/account", "/admin/asesoramiento", "/stats",
+    "/dashboard", "/account", "/uso", "/admin/asesoramiento", "/stats",
     "/mis-solicitudes-fiscales", "/admin/contactos", "/admin/recursos", "/admin/comunicaciones",
 )
 ROLES = ("visitante", "usuario", "asesor", "administrador")
@@ -38,7 +38,7 @@ def expected_http(role, path):
         return 200
     if role == "visitante":
         return 302
-    if path in ("/dashboard", "/account"):
+    if path in ("/dashboard", "/account", "/uso"):
         return 200
     if path in ("/admin/asesoramiento", "/admin/recursos"):
         return 200 if role in ("asesor", "administrador") else 302
@@ -343,9 +343,12 @@ def main():
                                flask_cookie(app, identities["usuario"]))
         from qa_contacto_integration import check_contacto
         check_contacto(app,origin)
+        from qa_usage_apple import run_usage_apple
+        run_usage_apple(app, origin, restrict_network, flask_cookie)
     print(f"Flask real: {backend} HTTP/API checks PASS; {browser} browser checks PASS")
 
 
 if __name__ == "__main__":
     main()
+
 
