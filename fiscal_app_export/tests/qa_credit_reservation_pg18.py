@@ -241,11 +241,11 @@ with app.app_context():
     assert usage["usages"][0]["available"] == 180
     assert usage["exchanges"][0]["amount"] == 50
     assert credit_usage(other_id)["used"] == 0
-assert owner_client.get("/uso").status_code == 200
 
     persisted_definitive = db.session.get(CreditAnalysis, definitive_id)
     assert persisted_definitive.status == "consumed"
     assert persisted_definitive.execution_started_at is not None
+assert owner_client.get("/uso").status_code == 200
 
 # Real missing-inventory response is provisional, has no tax figures, and its
 # diagnostic PDF is retained encrypted for the purchased operation.
