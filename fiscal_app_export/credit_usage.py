@@ -39,7 +39,7 @@ WITH events AS (
     ORDER BY e.id DESC LIMIT :limit OFFSET :purchase_offset
 ), usage_page AS (
     SELECT 'usage' AS kind, e.id AS entry_id, e.entry_type, e.created_at AS occurred,
-           e.used AS amount, e.available_after, NULL AS amount_cents, CAST(NULL AS VARCHAR) AS purchase_status,
+           e.used AS amount, e.available_after, CAST(NULL AS INTEGER) AS amount_cents, CAST(NULL AS VARCHAR) AS purchase_status,
            a.exchange, a.result_type
     FROM classified e
     LEFT JOIN credit_analyses a ON a.id = e.reference_id AND a.user_id = :owner
@@ -48,7 +48,7 @@ WITH events AS (
 ), exchange_totals AS (
     SELECT 'exchange' AS kind, CAST(NULL AS INTEGER) AS entry_id, CAST(NULL AS VARCHAR) AS entry_type,
            CAST(NULL AS TIMESTAMP) AS occurred, SUM(e.used) AS amount,
-           NULL AS available_after, NULL AS amount_cents, CAST(NULL AS VARCHAR) AS purchase_status,
+           CAST(NULL AS BIGINT) AS available_after, CAST(NULL AS INTEGER) AS amount_cents, CAST(NULL AS VARCHAR) AS purchase_status,
            a.exchange, CAST(NULL AS VARCHAR) AS result_type
     FROM classified e
     LEFT JOIN credit_analyses a ON a.id = e.reference_id AND a.user_id = :owner
