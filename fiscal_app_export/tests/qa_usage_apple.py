@@ -10,7 +10,7 @@ def run_usage_apple(app, origin, restrict_network, flask_cookie):
     from models import db, User, CreditWallet, CreditPurchase, CreditAnalysis, CreditLedgerEntry
     now = datetime(2026, 12, 15, 11)
     with app.app_context():
-        u = User(email="usage-browser@example.invalid", is_active=True, full_name="Usage synthetic")
+        u = User(email="usage-browser@example.invalid", is_active=True, full_name="Usage synthetic", role="admin")
         db.session.add(u); db.session.flush()
         uid = u.id
         db.session.add(CreditWallet(user_id=uid, available_credits=310))
@@ -95,7 +95,8 @@ def run_usage_apple(app, origin, restrict_network, flask_cookie):
                     assert page.locator(selector).evaluate(calc,props)==reference.locator(selector).evaluate(calc,props),(width,selector)
                 reference.close()
                 page.locator(".usage-purchase-action").click()
-                assert page.get_by_role("heading",name="Comprar créditos",exact=True).is_visible()
+                page.wait_for_url(origin + "/uso?buy=1", wait_until="domcontentloaded")
+                page.get_by_role("heading",name="Comprar créditos",exact=True).wait_for(state="visible")
                 assert page.locator("button[data-package]:disabled").count()==3
                 geometry()
             finally:

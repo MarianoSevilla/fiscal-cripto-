@@ -38,8 +38,10 @@ def expected_http(role, path):
         return 200
     if role == "visitante":
         return 302
-    if path in ("/dashboard", "/account", "/uso"):
+    if path in ("/dashboard", "/account"):
         return 200
+    if path == "/uso":
+        return 200 if role == "administrador" else 404
     if path in ("/admin/asesoramiento", "/admin/recursos"):
         return 200 if role in ("asesor", "administrador") else 302
     if path in ("/stats", "/admin/contactos"):
@@ -154,6 +156,7 @@ def check_back_end(app, identities):
             else:
                 assert user["email"].endswith("@example.invalid")
                 assert user["is_admin"] == (role == "administrador")
+                assert user["credits_admin"] == (role == "administrador")
                 assert user["is_fiscal_advisor"] == (role in ("asesor", "administrador"))
             total += 1
             for path in ROUTES:
@@ -230,6 +233,9 @@ def check_browsers(app, identities, origin):
                         assert (menu.locator('a[href="/dashboard"]:visible').count() > 0) == (
                             role != "visitante"
                         ), (role,width,"dashboard")
+                        assert (menu.locator('a[href="/uso"]:visible').count() > 0) == (
+                            role == "administrador"
+                        ), (role,width,"uso")
                         assert (menu.locator('a[href="/admin/asesoramiento"]:visible').count() > 0) == (
                             role in ("asesor","administrador")
                         ), (role,width,"advisor")

@@ -108,9 +108,9 @@ with app.app_context():
         conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
         conn.exec_driver_sql("INSERT INTO alembic_version(version_num) VALUES ('b4c5d6e7f8a9')")
     owner = User(email="credits-owner-pg18@example.invalid", full_name="Synthetic owner",
-                 role="user", plan="free", is_active=True)
+                 role="admin", plan="free", is_active=True)
     other = User(email="credits-other-pg18@example.invalid", full_name="Synthetic other",
-                 role="user", plan="free", is_active=True)
+                 role="admin", plan="free", is_active=True)
     db.session.add_all([owner, other]); db.session.flush()
     owner_id, other_id = owner.id, other.id
     db.session.add_all([CreditWallet(user_id=owner_id), CreditWallet(user_id=other_id)])

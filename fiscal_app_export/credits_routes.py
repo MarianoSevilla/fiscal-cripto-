@@ -8,7 +8,7 @@ from uuid import UUID
 from urllib.parse import urlsplit
 from sqlalchemy import text
 
-from flask import Blueprint, current_app, jsonify, request, session, g, render_template, make_response
+from flask import Blueprint, current_app, jsonify, request, session, g, render_template, make_response, abort
 from flask_login import current_user, login_required
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
@@ -88,10 +88,28 @@ def _pilot_ready() -> bool:
     return _credits_schema_ready(live=mode == "live")
 
 
+def credits_user_access() -> bool:
+    """Pre-launch access requires the persisted administrator role, not an email."""
+    return current_user.is_authenticated and getattr(current_user, "role", None) == "admin"
+
+
+@credits_bp.before_request
+def _require_credit_role():
+    # Webhooks have their own provider signature boundary and no user session.
+    if request.endpoint in {"credits.test_webhook", "credits.live_webhook"}:
+        return None
+    # Keep the existing login_required behavior for unauthenticated callers.
+    if current_user.is_authenticated and not credits_user_access():
+        if request.endpoint == "credits.usage_page":
+            abort(404)
+        return jsonify({"error": "Recurso no disponible."}), 404
+    return None
+
+
 @credits_bp.app_context_processor
 def _credits_template_context():
     """Render the same server-side readiness gate used by the API boundary."""
-    ready = _pilot_ready()
+    ready = credits_user_access() and _pilot_ready()
     return {"credits_pilot_enabled": ready,
             "credits_payment_mode": credits_checkout_mode() if ready else None,
             "credits_sales_paused": bool(current_app.config.get("CREDITS_SALES_PAUSED"))}
@@ -136,7 +154,7 @@ def register_analysis_hooks(app):
 
     @app.before_request
     def _require_authorized_credit_run():
-        if not _pilot_ready() or request.endpoint not in analysis_endpoints:
+        if request.endpoint not in analysis_endpoints or not credits_user_access() or not _pilot_ready():
             return None
         if not current_user.is_authenticated:
             return None  # let the existing @login_required contract respond
@@ -345,7 +363,7 @@ def register_analysis_hooks(app):
 @credits_bp.get("/uso")
 @login_required
 def usage_page():
-    """Private, read-only usage. Independent of opening credit sales."""
+    """Administrator-only, owner-scoped usage, independent of opening sales."""
     from credit_usage import credit_usage, format_euros, PAGE_SIZE
 
     detail = request.args.get("detail")

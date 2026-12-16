@@ -28,7 +28,7 @@ def usage_app(tmp_path):
     app.register_blueprint(credits_bp)
     with app.app_context():
         db.create_all()
-        users = [User(email=f"usage-{i}@example.invalid", is_active=True) for i in range(3)]
+        users = [User(email=f"usage-{i}@example.invalid", is_active=True, role="admin") for i in range(3)]
         db.session.add_all(users)
         db.session.flush()
         ids = [u.id for u in users]
@@ -134,3 +134,17 @@ def test_usage_fails_closed_on_wallet_mismatch(usage_app):
     body=client.get("/uso").get_data(as_text=True)
     assert "No podemos consultar tus créditos" in body
     assert 'id="available"' not in body
+
+@pytest.mark.parametrize("role", ["user", "fiscal_advisor"])
+def test_usage_denies_non_admin_even_with_existing_own_credits(usage_app, role):
+    app, (owner, other, _) = usage_app
+    with app.app_context():
+        seed(owner, other)
+        db.session.get(User, owner).role = role
+        db.session.commit()
+    client = app.test_client()
+    _login(client, owner)
+    for path in ("/uso", "/uso?buy=1", "/uso?detail=purchase", "/uso?detail=usage"):
+        response = client.get(path)
+        assert response.status_code == 404
+        assert b'id="available"' not in response.data
