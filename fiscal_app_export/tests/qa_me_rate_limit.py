@@ -194,9 +194,19 @@ def test_fiscal_limits_still_apply_after_normal_navigation(role, route, allowed)
     assert_me(client)
 
 
-def test_existing_admin_fiscal_exemptions_are_unchanged():
+@pytest.mark.parametrize('route', [
+    '/api/analizar', '/api/kucoin/analizar', '/api/bitget/analizar',
+])
+def test_admin_has_the_ordinary_fifo_processing_limits(route):
     client, _ = client_for('admin')
-    for route, count in [('/api/analizar', 4), ('/api/721', 4), ('/api/721/xml', 11)]:
+    for _ in range(3):
+        assert client.post(route, json={}).status_code == 400
+    assert client.post(route, json={}).status_code == 429
+
+
+def test_admin_modelo_721_exemptions_are_unchanged():
+    client, _ = client_for('admin')
+    for route, count in [('/api/721', 4), ('/api/721/xml', 11)]:
         for _ in range(count):
             assert client.post(route, json={}).status_code == 400
 

@@ -47,6 +47,10 @@ from advisory_s01_c2_management import (
 )
 import resend
 from sqlalchemy import func, extract, text, or_
+import mfa
+from models import identity_schema_ready
+from sqlalchemy.orm import undefer_group
+from security_events import log_event
 from models import db, bcrypt, User, FifoReport, Contacto, ProcessingError, CommunicationCampaign, CommunicationDelivery
 
 # Advisory / Stripe imports
@@ -261,6 +265,92 @@ db.init_app(app)
 bcrypt.init_app(app)
 migrate = Migrate(app, db)
 
+# ── CADUCIDAD DE SESIÓN ──────────────────────
+# Registrada antes que cualquier otro hook que dependa de la identidad: una
+# sesión caducada se cierra antes del filtro MFA y de los hooks de créditos.
+# Límite por inactividad, aplicado en servidor; no confiar en cerrar pestañas.
+_USER_IDLE_TTL_S = 30 * 60
+_STAFF_IDLE_TTL_S = 15 * 60
+_STAFF_ABSOLUTE_TTL_S = 8 * 60 * 60
+_AUTH_CREATED_KEY = "auth_started_at"
+_AUTH_ACTIVITY_KEY = "auth_last_activity_at"
+
+
+def _stamp_login_session() -> None:
+    """Inicializa una sesión sin remember-cookie, tanto para password como Google."""
+    now = int(time.time())
+    session.permanent = False
+    session[_AUTH_CREATED_KEY] = now
+    session[_AUTH_ACTIVITY_KEY] = now
+    # Identificador aleatorio de este inicio de sesión: distingue dos accesos
+    # del mismo segundo y vincula a él la MFA y el enrolamiento.
+    session[mfa.LOGIN_ID_KEY] = secrets.token_urlsafe(32)
+    # Borra también una posible cookie remember emitida por la versión anterior.
+    session["_remember"] = "clear"
+
+
+def _expire_login_session() -> None:
+    """Revoca la sesión actual (y remember heredado) antes de autorizar la ruta."""
+    logout_user()
+    session.clear()
+    session["_remember"] = "clear"
+    g.session_expired = True
+
+
+@app.before_request
+def enforce_session_expiry():
+    """Caducidad comprobada en cada petición, sin almacenar timestamps en BD.
+
+    Una sesión antigua sin sellos de caducidad exige un nuevo acceso. Nunca
+    se reconstituye la identidad desde una cookie remember persistente.
+    No contar /api/me ni assets como actividad humana.
+    """
+    if "_user_id" not in session:
+        if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
+            logout_user()
+            session["_remember"] = "clear"
+        return
+
+    now = int(time.time())
+    started = session.get(_AUTH_CREATED_KEY)
+    last = session.get(_AUTH_ACTIVITY_KEY)
+    if (type(started) is not int or type(last) is not int
+            or started > now or last > now or last < started):
+        _expire_login_session()
+        return
+
+    if not current_user.is_authenticated:
+        _expire_login_session()
+        return
+
+    # El rol, no el acceso efectivo: un admin pendiente de MFA conserva los plazos de staff.
+    staff = getattr(current_user, "role", None) == "admin" or _role_is_fiscal_advisor()
+    idle_limit = _STAFF_IDLE_TTL_S if staff else _USER_IDLE_TTL_S
+    if now - last >= idle_limit or (staff and now - started >= _STAFF_ABSOLUTE_TTL_S):
+        _expire_login_session()
+        return
+
+    # Solo peticiones funcionales prolongan la sesión, no los assets ni el
+    # sondeo /api/me. Las escrituras no son excluidas del límite de caducidad.
+    if request.path != "/api/me" and not request.path.startswith("/static/"):
+        session[_AUTH_ACTIVITY_KEY] = now
+    # Elimina remember heredado incluso si la sesión firmada sigue vigente.
+    if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
+        session["_remember"] = "clear"
+
+
+# ── MFA / PROPIETARIO ─────────────────────────
+app.config["MFA_ENCRYPTION_KEY"] = os.environ.get("MFA_ENCRYPTION_KEY", "")
+# Apagado solo si está ausente o es exactamente false: un valor mal escrito exige MFA.
+app.config["MFA_ENFORCEMENT"] = (
+    os.environ.get("MFA_ENFORCEMENT", "").strip().lower() not in {"", "false"}
+)
+app.config["OWNER_USER_ID"] = os.environ.get("OWNER_USER_ID", "")
+# Después de la caducidad de sesión y antes que los hooks de créditos, que
+# reservan saldo: una sesión de administrador sin segundo factor no llega a ellos.
+app.before_request(mfa.gate_request)
+mfa.register_cli(app)
+
 # ── BLUEPRINTS ────────────────────────────────
 from communications import comms_bp          # noqa: E402
 app.register_blueprint(comms_bp)
@@ -361,77 +451,11 @@ def load_user(user_id: str):
     uid = session_user_id(user_id)
     if uid is None:
         return None
-    user = db.session.get(User, uid)
+    options = [undefer_group("identity")] if identity_schema_ready() else []
+    user = db.session.get(User, uid, options=options)
     if not user or not user.is_active or not hmac.compare_digest(user.get_id(), user_id):
         return None
     return user
-
-# Límite por inactividad, aplicado en servidor; no confiar en cerrar pestañas.
-_USER_IDLE_TTL_S = 30 * 60
-_STAFF_IDLE_TTL_S = 15 * 60
-_STAFF_ABSOLUTE_TTL_S = 8 * 60 * 60
-_AUTH_CREATED_KEY = "auth_started_at"
-_AUTH_ACTIVITY_KEY = "auth_last_activity_at"
-
-
-def _stamp_login_session() -> None:
-    """Inicializa una sesión sin remember-cookie, tanto para password como Google."""
-    now = int(time.time())
-    session.permanent = False
-    session[_AUTH_CREATED_KEY] = now
-    session[_AUTH_ACTIVITY_KEY] = now
-    # Borra también una posible cookie remember emitida por la versión anterior.
-    session["_remember"] = "clear"
-
-
-def _expire_login_session() -> None:
-    """Revoca la sesión actual (y remember heredado) antes de autorizar la ruta."""
-    logout_user()
-    session.clear()
-    session["_remember"] = "clear"
-    g.session_expired = True
-
-
-@app.before_request
-def enforce_session_expiry():
-    """Caducidad comprobada en cada petición, sin almacenar timestamps en BD.
-
-    Una sesión antigua sin sellos de caducidad exige un nuevo acceso. Nunca
-    se reconstituye la identidad desde una cookie remember persistente.
-    No contar /api/me ni assets como actividad humana.
-    """
-    if "_user_id" not in session:
-        if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
-            logout_user()
-            session["_remember"] = "clear"
-        return
-
-    now = int(time.time())
-    started = session.get(_AUTH_CREATED_KEY)
-    last = session.get(_AUTH_ACTIVITY_KEY)
-    if (type(started) is not int or type(last) is not int
-            or started > now or last > now or last < started):
-        _expire_login_session()
-        return
-
-    if not current_user.is_authenticated:
-        _expire_login_session()
-        return
-
-    staff = _role_is_fiscal_advisor()
-    idle_limit = _STAFF_IDLE_TTL_S if staff else _USER_IDLE_TTL_S
-    if now - last >= idle_limit or (staff and now - started >= _STAFF_ABSOLUTE_TTL_S):
-        _expire_login_session()
-        return
-
-    # Solo peticiones funcionales prolongan la sesión, no los assets ni el
-    # sondeo /api/me. Las escrituras no son excluidas del límite de caducidad.
-    if request.path != "/api/me" and not request.path.startswith("/static/"):
-        session[_AUTH_ACTIVITY_KEY] = now
-    # Elimina remember heredado incluso si la sesión firmada sigue vigente.
-    if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
-        session["_remember"] = "clear"
-
 
 @login_manager.unauthorized_handler
 def unauthorized():
@@ -969,10 +993,13 @@ def auth_request_boundary():
         return jsonify({'error': 'Revisa los datos del formulario.'}), 400
 
 
+from mfa_routes import create_mfa_blueprint  # noqa: E402
+app.register_blueprint(create_mfa_blueprint(limiter, lambda: _stamp_login_session()))
+
 # ── BLOQUEO CONCURRENTE DE ANÁLISIS ───────────────────────────────────────────
 # Set de user_ids con un análisis actualmente en proceso (en este worker).
 # Evita que el mismo usuario lance varios análisis simultáneos.
-# Aplica a todos los usuarios, incluidos admins (exentos del rate limit, no de esto).
+# Aplica a todos los usuarios, incluidos admins y propietario.
 # Sin Redis: protección por proceso; para cobertura multi-worker → FASE 2B.
 _analisis_en_curso: set = set()
 _analisis_lock = threading.Lock()
@@ -3055,7 +3082,7 @@ def _token_pdf_diagnostico_fifo(borrador):
 
 @app.route("/api/fifo/diagnostico-pdf", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", exempt_when=_is_admin)
+@limiter.limit("20 per hour")
 def descargar_pdf_diagnostico_fifo():
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
     from binance_diagnostico_pdf import generar_pdf_diagnostico_binance
@@ -3096,7 +3123,7 @@ def _respuesta_provisional_fifo(exchange, clasificador, ejercicio, archivos, alc
 
 @app.route("/api/binance/diagnostico-pdf", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", exempt_when=_is_admin)
+@limiter.limit("20 per hour")
 def descargar_pdf_diagnostico_binance():
     """Descarga PDF documental firmado: NO usa la ruta del informe fiscal."""
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -3209,9 +3236,9 @@ def api_binance_anos():
 
 @app.route("/api/binance/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_binance_multi():
     """Análisis fiscal Binance multifuente; aislado del endpoint legacy single-file."""
     uid = current_user.id
@@ -3702,16 +3729,15 @@ def _diagnostico_archivo_voluntario_impl():
 
 @app.route("/api/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar():
     uid      = current_user.id
     tmp_path = None
 
     # ── bloqueo concurrente por usuario ──────────────────────────────────────
-    # Aplica a todos los usuarios, incluidos admins (exentos del rate limit,
-    # pero no de la protección de recursos).
+    # Aplica a todos los usuarios, incluidos admins y propietario.
     with _analisis_lock:
         if uid in _analisis_en_curso:
             return jsonify({
@@ -4161,9 +4187,9 @@ def analizar():
 
 @app.route("/api/kucoin/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_kucoin():
     """Análisis fiscal KuCoin — flujo MULTIARCHIVO con endpoint dedicado.
 
@@ -4342,9 +4368,9 @@ def analizar_kucoin():
 
 @app.route("/api/bitget/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_bitget():
     """Análisis fiscal Bitget — flujo MULTIARCHIVO con endpoint dedicado.
 
@@ -5187,6 +5213,11 @@ def login():
 @app.route("/api/logout", methods=["POST"])
 @login_required
 def logout():
+    # Cerrar sesión como administrador invalida también las cookies copiadas.
+    # Una sesión que aún debe el segundo factor no puede expulsar a las demás.
+    user = current_user._get_current_object()
+    if user.role == "admin" and not mfa.access_blocked(user):
+        mfa.revoke_sessions(user.id, "logout")
     logout_user()
     return jsonify({"message": "Sesión cerrada."})
 
@@ -5280,7 +5311,11 @@ def change_password():
     if not ok:
         return jsonify({"error": err}), 400
     current_user.set_password(new_pw)
+    if identity_schema_ready():
+        current_user.session_version = User.session_version + 1
+    user_id = current_user.id
     db.session.commit()
+    log_event("password_changed", "ok", user_id)
     return jsonify({"message": "Contraseña actualizada correctamente."})
 
 
@@ -5336,17 +5371,23 @@ def reset_password_api():
         return jsonify({"error": "Cuenta desactivada. Contacta con soporte."}), 403
 
     new_hash = bcrypt.generate_password_hash(new_pw, rounds=12).decode('utf-8')
-    consumed = User.query.filter_by(id=user.id, password_reset_token_hash=token_hash,
+    changes = {
+        User.password_hash: new_hash,
+        User.password_reset_token_hash: None,
+        User.password_reset_expires_at: None,
+    }
+    if identity_schema_ready():
+        changes[User.session_version] = User.session_version + 1
+    user_id = user.id
+    consumed = User.query.filter_by(id=user_id, password_reset_token_hash=token_hash,
                                    is_active=True).filter(
-        User.password_reset_expires_at >= datetime.utcnow()).update({
-            User.password_hash: new_hash,
-            User.password_reset_token_hash: None,
-            User.password_reset_expires_at: None,
-        }, synchronize_session=False)
+        User.password_reset_expires_at >= datetime.utcnow()).update(
+            changes, synchronize_session=False)
     if consumed != 1:
         db.session.rollback()
         return jsonify({'error': 'El enlace de recuperación no es válido.'}), 400
     db.session.commit()
+    log_event("password_reset", "ok", user_id)
 
     return jsonify({"message": "Contraseña actualizada correctamente. Ya puedes iniciar sesión."}), 200
 

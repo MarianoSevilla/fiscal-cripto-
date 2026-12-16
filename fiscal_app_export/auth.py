@@ -5,10 +5,11 @@ Centraliza toda la lógica de comprobación de roles en un único lugar.
 Las funciones de aplicación (app.py, blueprints) importan desde aquí
 en lugar de definir su propia lógica de permisos.
 
-Diseño de Fase 1:
-  - Fuente primaria:  campo `role` del modelo User en BD.
-  - Fuente de respaldo: variables de entorno ADMIN_EMAILS y FISCAL_ADVISOR_EMAILS
-    (compatibilidad hacia atrás — se mantienen hasta migración completa).
+Diseño:
+  - El privilegio de administrador depende solo del campo `role` en BD (y de la
+    MFA de la cuenta). ADMIN_EMAILS no concede ningún permiso; la aplicación la
+    sigue usando para excluir cuentas de estadísticas y campañas.
+  - El acceso de asesor fiscal admite además FISCAL_ADVISOR_EMAILS.
   - Roles reconocidos: 'user', 'fiscal_advisor', 'admin'.
 
 Uso
@@ -29,7 +30,7 @@ import os
 from functools import wraps
 from typing import Optional
 
-from flask import abort, redirect
+from flask import abort, current_app, redirect
 from flask_login import current_user, login_required
 
 # ── Conjuntos de emails por variable de entorno ───────────────────────────────
@@ -53,17 +54,14 @@ FISCAL_ADVISOR_EMAILS: frozenset = frozenset(
 
 def _role_is_admin() -> bool:
     """
-    True si el usuario autenticado tiene acceso de administrador.
-
-    Orden de comprobación:
-      1. Fuente primaria: campo role == 'admin' en la BD.
-      2. Fallback:        email en ADMIN_EMAILS (variable de entorno).
+    True si el usuario autenticado tiene acceso de administrador:
+    role == 'admin' en la BD y ningún segundo factor pendiente.
     """
     if not current_user.is_authenticated:
         return False
-    if getattr(current_user, "role", "user") == "admin":
-        return True
-    return current_user.email.strip().lower() in ADMIN_EMAILS
+    if getattr(current_user, "role", "user") != "admin":
+        return False
+    return not _mfa_owed()
 
 
 def _role_is_fiscal_advisor() -> bool:
@@ -72,17 +70,67 @@ def _role_is_fiscal_advisor() -> bool:
 
     Orden de comprobación:
       1. Fuente primaria: campo role in {'admin', 'fiscal_advisor'} en la BD.
-      2. Fallback:        email en FISCAL_ADVISOR_EMAILS o en ADMIN_EMAILS.
+      2. Fallback:        email en FISCAL_ADVISOR_EMAILS.
 
     Los admins siempre tienen acceso de asesor (jerarquía admin > fiscal_advisor > user).
     """
     if not current_user.is_authenticated:
         return False
     role = getattr(current_user, "role", "user")
-    if role in ("admin", "fiscal_advisor"):
+    if role == "admin":
+        return not _mfa_owed()
+    if role == "fiscal_advisor":
         return True
     email = current_user.email.strip().lower()
-    return email in FISCAL_ADVISOR_EMAILS or email in ADMIN_EMAILS
+    return email in FISCAL_ADVISOR_EMAILS
+
+
+def _mfa_owed() -> bool:
+    import mfa
+    return mfa.access_blocked(current_user)
+
+
+def is_owner() -> bool:
+    """
+    True solo para la cuenta propietaria, con MFA superada en esta sesión.
+
+    No depende de MFA_ENFORCEMENT ni de ninguna lista de emails. Relee la
+    cuenta en la base de datos en cada llamada, de modo que una suspensión o
+    una revocación surten efecto incluso dentro de una petición ya iniciada.
+    Identidad de la cookie, versión de sesión, rol, suspensión y MFA se
+    evalúan sobre una única lectura de la fila, no sobre lecturas sucesivas.
+    Ante cualquier duda (configuración, esquema, error) devuelve False.
+    """
+    try:
+        if not current_user.is_authenticated:
+            return False
+        configured = current_app.config.get("OWNER_USER_ID")
+        if (not isinstance(configured, str) or not configured.isascii()
+                or not configured.isdigit() or int(configured) != current_user.id):
+            return False
+
+        import mfa
+        from models import identity_schema_ready
+        if not identity_schema_ready():
+            return False
+        user_id = current_user.id
+        state = mfa._state(user_id)
+        return bool(
+            state is not None
+            and state.role == "admin"
+            and state.is_active
+            and state.email_verified_at is not None
+            and state.owner_suspended_at is None
+            and mfa._verified(user_id, state)
+        )
+    except Exception:
+        try:
+            from models import db
+            db.session.rollback()
+        except Exception:
+            pass
+        current_app.logger.warning("owner_check_failed_closed")
+        return False
 
 
 def _has_any_role(*roles: str) -> bool:
@@ -132,6 +180,8 @@ def require_roles(
         @login_required
         def wrapper(*args, **kwargs):
             if not _has_any_role(*roles):
+                from security_events import log_event
+                log_event("privileged_access_denied", "role", current_user.id)
                 if on_fail_redirect is not None:
                     return redirect(on_fail_redirect)
                 abort(on_fail_abort)

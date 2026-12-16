@@ -6,7 +6,8 @@ from urllib.parse import unquote, urlsplit
 AUTH_POST_PATHS = frozenset({
     '/api/login', '/api/register', '/api/forgot-password',
     '/api/reset-password', '/api/change-password', '/api/resend-verification',
-    '/api/logout',
+    '/api/logout', '/api/logout-all',
+    '/api/mfa/verify', '/api/mfa/enroll/start', '/api/mfa/enroll/confirm',
 })
 
 def safe_auth_next(value, default='/dashboard'):
@@ -33,9 +34,12 @@ def safe_auth_next(value, default='/dashboard'):
         return default
     return value
 
-def session_identity(user_id, password_hash, google_id, secret):
+def session_identity(user_id, password_hash, google_id, secret, session_version=0):
     # Neither the password hash nor the Google subject is exposed in cookies.
     payload = f'auth-v1\0{user_id}\0{password_hash or ""}\0{google_id or ""}'
+    # Version 0 keeps the historical stamp, so deploying this logs nobody out.
+    if session_version:
+        payload += f'\0sv{int(session_version)}'
     stamp = hmac.new(secret.encode(), payload.encode(), hashlib.sha256).hexdigest()
     return f'v1:{user_id}:{stamp}'
 

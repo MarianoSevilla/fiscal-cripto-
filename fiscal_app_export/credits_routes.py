@@ -25,6 +25,7 @@ from credits_stripe import checkout_session_params, process_signed_checkout_even
 from credit_artifacts import load_artifact, store_artifact, _key as _artifact_key
 from models import db, CreditPurchase, CreditAnalysis
 from models import CreditReportArtifact
+from security_events import log_event
 
 credits_bp = Blueprint("credits", __name__)
 _CSRF_SESSION_KEY = "credits_csrf_v1"
@@ -32,6 +33,8 @@ CREDITS_EXECUTION_HEAD = "b4c5d6e7f8a9"
 
 
 CREDITS_SUPPORT_HEAD = "c5d6e7f8a9b0"
+# Additive identity/MFA revision on top of the support head: same credit schema.
+CREDITS_IDENTITY_HEAD = "d6e7f8a9b0c1"
 
 
 def _live_environment() -> bool:
@@ -67,7 +70,8 @@ def _credits_schema_ready(*, live: bool) -> bool:
         revisions = db.session.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalars().all()
-        return revisions == [CREDITS_SUPPORT_HEAD] or (not live and revisions == [CREDITS_EXECUTION_HEAD])
+        return (revisions in ([CREDITS_SUPPORT_HEAD], [CREDITS_IDENTITY_HEAD])
+                or (not live and revisions == [CREDITS_EXECUTION_HEAD]))
     except Exception:
         db.session.rollback()
         return False
@@ -100,6 +104,7 @@ def _require_credit_role():
         return None
     # Keep the existing login_required behavior for unauthenticated callers.
     if current_user.is_authenticated and not credits_user_access():
+        log_event("privileged_access_denied", "role", current_user.id)
         if request.endpoint == "credits.usage_page":
             abort(404)
         return jsonify({"error": "Recurso no disponible."}), 404

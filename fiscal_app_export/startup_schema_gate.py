@@ -16,10 +16,20 @@ from sqlalchemy import inspect, text
 from app import app, db
 
 
-EXPECTED_GRAPH_HEAD = "c5d6e7f8a9b0"
+EXPECTED_GRAPH_HEAD = "d6e7f8a9b0c1"
+CREDITS_SUPPORT_HEAD = "c5d6e7f8a9b0"
 PRE_CREDITS_HEAD = "z9a0b1c2d3e4"
 CREDITS_MVP_HEAD = "a2b3c4d5e6f7"
 POST_CREDITS_HEAD = "b4c5d6e7f8a9"
+IDENTITY_COLUMNS = {
+    "users": frozenset({
+        "session_version", "mfa_secret_encrypted", "mfa_pending_secret_encrypted",
+        "mfa_enabled_at", "mfa_last_used_step", "mfa_recovery_hashes",
+        "mfa_grant_hash", "mfa_grant_expires_at", "mfa_failed_count",
+        "mfa_locked_until", "owner_suspended_at",
+    }),
+    "fifo_reports": frozenset({"credit_exempt"}),
+}
 BASE_SCHEMA_TABLES = (
     "s01_stripe_checkout_attempts",
     "s01_stripe_event_receipts",
@@ -104,8 +114,10 @@ def _migration_graph_head() -> str:
         raise StartupSchemaError("migration graph is not the approved application single head")
     post_credits = script.get_revision(POST_CREDITS_HEAD)
     credits_mvp = script.get_revision(CREDITS_MVP_HEAD)
-    support = script.get_revision(EXPECTED_GRAPH_HEAD)
-    if (credits_mvp is None or credits_mvp.down_revision != PRE_CREDITS_HEAD
+    support = script.get_revision(CREDITS_SUPPORT_HEAD)
+    identity = script.get_revision(EXPECTED_GRAPH_HEAD)
+    if (identity is None or identity.down_revision != CREDITS_SUPPORT_HEAD
+            or credits_mvp is None or credits_mvp.down_revision != PRE_CREDITS_HEAD
             or post_credits is None or post_credits.down_revision != CREDITS_MVP_HEAD
             or support is None or support.down_revision != POST_CREDITS_HEAD):
         raise StartupSchemaError("migration graph is not the approved application single head")
@@ -132,7 +144,8 @@ def verify_schema_readonly() -> None:
                 tables = set(inspector.get_table_names(schema="public"))
                 versions = conn.execute(text("SELECT version_num FROM public.alembic_version")).scalars().all()
                 if len(versions) != 1 or versions[0] not in {
-                    PRE_CREDITS_HEAD, CREDITS_MVP_HEAD, POST_CREDITS_HEAD, EXPECTED_GRAPH_HEAD,
+                    PRE_CREDITS_HEAD, CREDITS_MVP_HEAD, POST_CREDITS_HEAD,
+                    CREDITS_SUPPORT_HEAD, EXPECTED_GRAPH_HEAD,
                 }:
                     raise StartupSchemaError("database revision is not an approved transition state")
                 revision = versions[0]
@@ -157,7 +170,7 @@ def verify_schema_readonly() -> None:
                     }
                     required_indexes = BASE_REQUIRED_INDEXES | CREDIT_REQUIRED_INDEXES
 
-                if revision != EXPECTED_GRAPH_HEAD:
+                if revision not in {CREDITS_SUPPORT_HEAD, EXPECTED_GRAPH_HEAD}:
                     model_tables.discard("credit_support_resolutions")
                     schema_tables.discard("credit_support_resolutions")
 
@@ -172,6 +185,9 @@ def verify_schema_readonly() -> None:
                         col["name"] for col in inspector.get_columns(table, schema="public")
                     }
                     expected_columns = {c.name for c in model.columns}
+                    if revision != EXPECTED_GRAPH_HEAD:
+                        # Deferred until d6e7f8a9b0c1 is explicitly applied.
+                        expected_columns -= IDENTITY_COLUMNS.get(table, frozenset())
                     if (revision == CREDITS_MVP_HEAD
                             and table == "credit_analyses"):
                         # Transitional release accepts the already deployed
