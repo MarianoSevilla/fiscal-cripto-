@@ -3,8 +3,10 @@ Modelos de base de datos — Herramienta Fiscal Cripto
 """
 
 import json
+import time
 from datetime import datetime
 from flask_sqlalchemy import SQLAlchemy
+from sqlalchemy import inspect as sa_inspect
 from flask_login import UserMixin
 from flask_bcrypt import Bcrypt
 from flask import current_app
@@ -14,10 +16,41 @@ db = SQLAlchemy()
 bcrypt = Bcrypt()
 
 
+def _identity_column(type_, default="NULL", **kwargs):
+    """Column added by revision d6e7f8a9b0c1.
+
+    Deferred and server-defaulted, so SELECT and INSERT never name it: this
+    code must keep serving on the previous revision until the additive
+    migration is applied. Read or write it only if identity_schema_ready().
+    """
+    return db.deferred(
+        db.Column(type_, server_default=db.text(default), **kwargs),
+        group="identity",
+    )
+
+
+def identity_schema_ready() -> bool:
+    """True once the identity/MFA columns exist. Database errors propagate."""
+    state = current_app.extensions.setdefault(
+        "identity_schema", {"ready": False, "checked": None}
+    )
+    if state["ready"]:
+        return True
+    now = time.monotonic()
+    if state["checked"] is not None and now - state["checked"] < 5:
+        return False
+    columns = {c["name"] for c in sa_inspect(db.engine).get_columns("users")}
+    state["ready"] = "session_version" in columns
+    state["checked"] = now
+    return state["ready"]
+
+
 class User(UserMixin, db.Model):
     """Usuario registrado en la aplicación."""
 
     __tablename__ = "users"
+    # Server defaults of not-yet-migrated columns must stay out of INSERT ... RETURNING.
+    __mapper_args__ = {"eager_defaults": False}
 
     id                = db.Column(db.Integer, primary_key=True)
     email             = db.Column(db.String(254), unique=True, nullable=False, index=True)
@@ -35,6 +68,18 @@ class User(UserMixin, db.Model):
     comms_unsubscribe_token      = db.Column(db.String(64), nullable=True, unique=True, index=True)
     password_reset_token_hash    = db.Column(db.String(64), nullable=True)
     password_reset_expires_at    = db.Column(db.DateTime, nullable=True)
+
+    session_version              = _identity_column(db.Integer, "0", nullable=False)
+    mfa_secret_encrypted         = _identity_column(db.Text)
+    mfa_pending_secret_encrypted = _identity_column(db.Text)
+    mfa_enabled_at               = _identity_column(db.DateTime)
+    mfa_last_used_step           = _identity_column(db.BigInteger)
+    mfa_recovery_hashes          = _identity_column(db.Text)
+    mfa_grant_hash               = _identity_column(db.String(64))
+    mfa_grant_expires_at         = _identity_column(db.DateTime)
+    mfa_failed_count             = _identity_column(db.Integer, "0", nullable=False)
+    mfa_locked_until             = _identity_column(db.DateTime)
+    owner_suspended_at           = _identity_column(db.DateTime)
 
     def set_password(self, plaintext: str) -> None:
         """Hashea la contraseña con bcrypt (cost factor 12)."""
@@ -57,8 +102,9 @@ class User(UserMixin, db.Model):
 
     def get_id(self) -> str:
         """Credential-bound Flask-Login identity; old numeric sessions expire."""
+        version = (self.session_version or 0) if identity_schema_ready() else 0
         return session_identity(self.id, self.password_hash, self.google_id,
-                                current_app.config['SECRET_KEY'])
+                                current_app.config['SECRET_KEY'], version)
 
     def __repr__(self) -> str:
         return f"<User {self.email} plan={self.plan}>"
@@ -68,6 +114,8 @@ class FifoReport(db.Model):
     """Registro de cada informe FIFO generado — solo metadata, el PDF no se almacena."""
 
     __tablename__ = "fifo_reports"
+    # Server defaults of not-yet-migrated columns must stay out of INSERT ... RETURNING.
+    __mapper_args__ = {"eager_defaults": False}
 
     id              = db.Column(db.Integer, primary_key=True)
     user_id         = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
@@ -95,6 +143,9 @@ class FifoReport(db.Model):
     perdidas_brutas   = db.Column(db.Float,      nullable=True)   # suma de pérdidas (<0, valor negativo)
 
     fiscal_years_str  = db.Column(db.String(50), nullable=True)   # ejercicio raw: "2024", "2023,2024", "all"
+
+    # Reservada para la PR de créditos; ningún código la lee ni la escribe todavía.
+    credit_exempt     = _identity_column(db.Boolean, "false", nullable=False)
 
     def __repr__(self) -> str:
         return f"<FifoReport user={self.user_id} exchange={self.exchange} year={self.fiscal_year}>"

@@ -18,7 +18,8 @@ HOST = "127.0.0.1"
 PORT = 5432
 USER = "postgres"
 PASSWORD = "ci-only-test-password"
-HEAD = "c5d6e7f8a9b0"  # FIFO credit execution recovery
+HEAD = "d6e7f8a9b0c1"  # identity, MFA and owner suspension columns
+PRE_IDENTITY_HEAD = "c5d6e7f8a9b0"
 PRE_RECOVERY_HEAD = "a2b3c4d5e6f7"
 PRE_CREDITS_HEAD = "z9a0b1c2d3e4"
 CREDIT_TABLES = (
@@ -134,6 +135,14 @@ with app.app_context():
     db.create_all()
     stamp(revision=FRESH_SCHEMA_BASELINE)
     upgrade(revision=PRE_CREDITS_HEAD)
+    # create_all used the current models: remove the later identity columns,
+    # otherwise the transitional cold starts below would prove nothing.
+    from sqlalchemy import text
+    from startup_schema_gate import IDENTITY_COLUMNS
+    with db.engine.begin() as conn:
+        for table, columns in IDENTITY_COLUMNS.items():
+            for column in sorted(columns):
+                conn.execute(text("ALTER TABLE " + table + " DROP COLUMN " + column))
 """
     _run(name, script)
 
@@ -206,6 +215,28 @@ def main() -> None:
     _assert_version(transition, PRE_RECOVERY_HEAD)
     _startup(transition)  # app can roll out before the additive recovery migration
     _healthz(transition)
+    _run(transition, f"""
+from app import app, db
+from flask_migrate import upgrade
+with app.app_context():
+    upgrade(revision={PRE_IDENTITY_HEAD!r})
+""")
+    _assert_version(transition, PRE_IDENTITY_HEAD)
+    _startup(transition)  # app can roll out before the additive identity migration
+    _healthz(transition)
+    _run(transition, """
+from app import app, db
+from models import User, identity_schema_ready
+with app.app_context():
+    assert not identity_schema_ready()
+    user = User(email="pre-identity@example.invalid", full_name="Fictitious User")
+    db.session.add(user)
+    db.session.commit()
+    loaded = User.query.filter_by(email="pre-identity@example.invalid").one()
+    assert loaded.get_id().startswith(f"v1:{loaded.id}:")
+    db.session.delete(loaded)
+    db.session.commit()
+""")
     _upgrade_to_credit_head(transition)
     _assert_version(transition)
     _startup(transition)  # fresh process == service restart on migrated schema

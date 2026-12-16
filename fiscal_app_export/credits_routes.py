@@ -32,6 +32,8 @@ CREDITS_EXECUTION_HEAD = "b4c5d6e7f8a9"
 
 
 CREDITS_SUPPORT_HEAD = "c5d6e7f8a9b0"
+# Additive identity/MFA revision on top of the support head: same credit schema.
+CREDITS_IDENTITY_HEAD = "d6e7f8a9b0c1"
 
 
 def _live_environment() -> bool:
@@ -67,7 +69,8 @@ def _credits_schema_ready(*, live: bool) -> bool:
         revisions = db.session.execute(
             text("SELECT version_num FROM public.alembic_version")
         ).scalars().all()
-        return revisions == [CREDITS_SUPPORT_HEAD] or (not live and revisions == [CREDITS_EXECUTION_HEAD])
+        return (revisions in ([CREDITS_SUPPORT_HEAD], [CREDITS_IDENTITY_HEAD])
+                or (not live and revisions == [CREDITS_EXECUTION_HEAD]))
     except Exception:
         db.session.rollback()
         return False
