@@ -71,8 +71,8 @@ jobs:
               assert not requirement.marker and not requirement.extras and not requirement.url, ("unexpected requirement", line)
               pins[key] = spec.version
               assert version(requirement.name) == spec.version, ("pin drift", key, spec.version, version(requirement.name))
-          assert len(direct) == 20, ("direct manifest drift", len(direct))
-          assert len(pins) == 57, ("lock manifest drift", len(pins))
+          assert len(direct) == 22, ("direct manifest drift", len(direct))
+          assert len(pins) == 58, ("lock manifest drift", len(pins))
           assert set(direct).issubset(pins), ("missing direct deps", set(direct) - set(pins))
           print(f"LOCK_VERIFIED: {len(direct)} direct / {len(pins)} pinned runtime dependencies")
           PY
@@ -169,6 +169,11 @@ jobs:
           SEC5_RUNTIME_ACL_CI_ONLY: "1"
         run: python fiscal_app_export/tests/qa_sec5_runtime_grants_pg18.py
 
+      - name: PR1 identity/MFA races and d6e7f8a9b0c1 rollback on PG18 with the restricted runtime login
+        env:
+          IDENTITY_MFA_PG18: "1"
+        run: python fiscal_app_export/tests/qa_identity_mfa_pg18.py
+
   browser-navigation:
     name: browser-navigation
     runs-on: ubuntu-24.04
@@ -213,6 +218,9 @@ jobs:
 
       - name: C2-R02 real Flask and Chromium advisory intake/management E2E
         run: python fiscal_app_export/tests/qa_s01_c2_r02_browser.py
+
+      - name: PR1 administrator MFA enrolment, verification and recovery in Chromium
+        run: python fiscal_app_export/tests/qa_identity_mfa_browser.py
 
       - name: Keep non-sensitive responsive screenshots for review
         if: always()
