@@ -5,10 +5,11 @@ Centraliza toda la lógica de comprobación de roles en un único lugar.
 Las funciones de aplicación (app.py, blueprints) importan desde aquí
 en lugar de definir su propia lógica de permisos.
 
-Diseño de Fase 1:
-  - Fuente primaria:  campo `role` del modelo User en BD.
-  - Fuente de respaldo: variables de entorno ADMIN_EMAILS y FISCAL_ADVISOR_EMAILS
-    (compatibilidad hacia atrás — se mantienen hasta migración completa).
+Diseño:
+  - El privilegio de administrador depende solo del campo `role` en BD (y de la
+    MFA de la cuenta). ADMIN_EMAILS no concede ningún permiso; la aplicación la
+    sigue usando para excluir cuentas de estadísticas y campañas.
+  - El acceso de asesor fiscal admite además FISCAL_ADVISOR_EMAILS.
   - Roles reconocidos: 'user', 'fiscal_advisor', 'admin'.
 
 Uso
@@ -53,17 +54,14 @@ FISCAL_ADVISOR_EMAILS: frozenset = frozenset(
 
 def _role_is_admin() -> bool:
     """
-    True si el usuario autenticado tiene acceso de administrador.
-
-    Orden de comprobación:
-      1. Fuente primaria: campo role == 'admin' en la BD.
-      2. Fallback:        email en ADMIN_EMAILS (variable de entorno).
+    True si el usuario autenticado tiene acceso de administrador:
+    role == 'admin' en la BD y ningún segundo factor pendiente.
     """
     if not current_user.is_authenticated:
         return False
-    if getattr(current_user, "role", "user") == "admin":
-        return not _mfa_owed()
-    return current_user.email.strip().lower() in ADMIN_EMAILS
+    if getattr(current_user, "role", "user") != "admin":
+        return False
+    return not _mfa_owed()
 
 
 def _role_is_fiscal_advisor() -> bool:
@@ -72,7 +70,7 @@ def _role_is_fiscal_advisor() -> bool:
 
     Orden de comprobación:
       1. Fuente primaria: campo role in {'admin', 'fiscal_advisor'} en la BD.
-      2. Fallback:        email en FISCAL_ADVISOR_EMAILS o en ADMIN_EMAILS.
+      2. Fallback:        email en FISCAL_ADVISOR_EMAILS.
 
     Los admins siempre tienen acceso de asesor (jerarquía admin > fiscal_advisor > user).
     """
@@ -84,7 +82,7 @@ def _role_is_fiscal_advisor() -> bool:
     if role == "fiscal_advisor":
         return True
     email = current_user.email.strip().lower()
-    return email in FISCAL_ADVISOR_EMAILS or email in ADMIN_EMAILS
+    return email in FISCAL_ADVISOR_EMAILS
 
 
 def _mfa_owed() -> bool:

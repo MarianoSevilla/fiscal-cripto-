@@ -723,3 +723,34 @@ def test_role_denial_is_recorded():
 def test_event_vocabulary_is_closed():
     with pytest.raises(ValueError):
         security_events.log_event("anything", "ok")
+
+
+# ── ADMIN_EMAILS grants nothing ───────────────────────────────────────────────
+
+@pytest.mark.parametrize("path", [
+    "/api/stats", "/api/stats-v2/encuentro", "/api/admin/contactos",
+    "/api/admin/comunicaciones/campaigns",
+])
+@pytest.mark.parametrize("role", ["user", "fiscal_advisor"])
+def test_listed_email_without_admin_role_is_denied(role, path):
+    import auth
+    make_user(role=role, email="listed@example.invalid")
+    with patch.object(auth, "ADMIN_EMAILS", frozenset({"listed@example.invalid"})):
+        client = login("listed@example.invalid")
+        assert client.get("/api/me").json["user"]["is_admin"] is False
+        assert client.get(path).status_code in (403, 404)
+
+
+def test_listed_email_does_not_grant_advisor_access():
+    import auth
+    make_user(role="user", email="listed@example.invalid")
+    with patch.object(auth, "ADMIN_EMAILS", frozenset({"listed@example.invalid"})):
+        client = login("listed@example.invalid")
+        assert client.get("/api/me").json["user"]["is_fiscal_advisor"] is False
+
+
+def test_advisor_email_list_is_unchanged():
+    import auth
+    make_user(role="user", email="advisor@example.invalid")
+    with patch.object(auth, "FISCAL_ADVISOR_EMAILS", frozenset({"advisor@example.invalid"})):
+        assert login("advisor@example.invalid").get("/api/me").json["user"]["is_fiscal_advisor"] is True

@@ -29,18 +29,12 @@ os.environ["ADMIN_EMAILS"] = "admin_ev_test@example.com"
 sys.path.insert(0, os.path.dirname(os.path.dirname(__file__)))
 
 import app as _app_module
-import auth as _auth_module
 from app import app as flask_app, db
 from models import User, FifoReport
 
-# ADMIN_EMAILS es un frozenset evaluado al importar el módulo.
-# Si otro test suite importó la app primero con un email distinto,
-# necesitamos dos parches:
-#   1. auth.ADMIN_EMAILS  → lo lee _role_is_admin() → controla el 403
-#   2. app.ADMIN_EMAILS   → lo lee _api_stats_data() → controla _no_adm_rep
-_auth_module.ADMIN_EMAILS = frozenset(
-    _auth_module.ADMIN_EMAILS | {"admin_ev_test@example.com"}
-)
+# ADMIN_EMAILS es un frozenset evaluado al importar el módulo. Ya no concede
+# acceso (lo da role='admin'), pero app.ADMIN_EMAILS sigue excluyendo a esas
+# cuentas de las estadísticas (_no_adm_rep), que es lo que se prueba aquí.
 _app_module.ADMIN_EMAILS = frozenset(
     _app_module.ADMIN_EMAILS | {"admin_ev_test@example.com"}
 )
@@ -72,7 +66,7 @@ def admin_user(_app):
     """En ADMIN_EMAILS — puede llamar /api/stats pero sus informes se excluyen."""
     with _app.app_context():
         u = User(email="admin_ev_test@example.com", full_name="Admin EV",
-                 role="user", email_verified_at=datetime.utcnow())
+                 role="admin", email_verified_at=datetime.utcnow())
         u.set_password("admin-ev-1234")
         db.session.add(u); db.session.commit()
         uid = u.id

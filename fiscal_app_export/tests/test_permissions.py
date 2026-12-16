@@ -478,18 +478,14 @@ class TestAislamiento:
 
 
 # ═══════════════════════════════════════════════════════════════════════════════
-# 8. FALLBACK DE EMAIL (env var como respaldo)
+# 8. ADMIN_EMAILS NO CONCEDE PERMISOS
 # ═══════════════════════════════════════════════════════════════════════════════
 
 class TestEmailFallback:
-    """
-    Verifica que el fallback de ADMIN_EMAILS funciona para usuarios con role='user'
-    cuyo email está en la variable de entorno.
-    Esta es la compatibilidad hacia atrás que se mantiene en Fase 1.
-    """
+    """El privilegio de administrador depende de role; estar en ADMIN_EMAILS no basta."""
 
-    def test_user_con_email_admin_tiene_acceso_admin(self, _app):
-        """Un usuario con role='user' pero email en ADMIN_EMAILS actúa como admin."""
+    def test_user_con_email_admin_no_tiene_acceso_admin(self, _app):
+        """Un usuario con role='user' y email en ADMIN_EMAILS recibe 403."""
         import auth as auth_module
 
         email = "fallback_admin@example.com"
@@ -506,8 +502,8 @@ class TestEmailFallback:
             assert r.status_code == 200
 
             r2 = c.get("/api/stats")
-            assert r2.status_code == 200, (
-                "Usuario con role='user' pero email en ADMIN_EMAILS debería acceder a /api/stats"
+            assert r2.status_code == 403, (
+                "Un email en ADMIN_EMAILS sin role='admin' no debe acceder a /api/stats"
             )
         finally:
             auth_module.ADMIN_EMAILS = original

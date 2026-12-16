@@ -66,11 +66,11 @@ def test_routes_and_menu_flags_do_not_confuse_plan_and_role(role,plan):
     assert c.get('/api/asesoramiento/precios').status_code==503
 
 @pytest.mark.parametrize('email,admin,advisor',[
- ('fallback-admin@example.invalid',True,True),('fallback-advisor@example.invalid',False,True)])
-def test_server_email_fallback_still_controls_flags(email,admin,advisor):
+ ('fallback-admin@example.invalid',False,False),('fallback-advisor@example.invalid',False,True)])
+def test_only_the_advisor_email_list_grants_flags(email,admin,advisor):
     c=client_for(email=email);u=c.get('/api/me').json['user']
     assert u['is_admin']==admin and u['is_fiscal_advisor']==advisor
-    assert c.get('/admin/asesoramiento').status_code==200
+    assert c.get('/admin/asesoramiento').status_code==(200 if advisor else 302)
     assert c.get('/admin/contactos').status_code==(200 if admin else 302)
 
 @pytest.mark.parametrize('identity',[None,'123','v1:123:'+'0'*64])
