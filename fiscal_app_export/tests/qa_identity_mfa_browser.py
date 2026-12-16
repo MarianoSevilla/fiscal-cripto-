@@ -10,6 +10,9 @@ Covers, through the real pages and their JavaScript:
   * the destination after MFA is the path asked for, without its query string,
     and no grant, secret, code, login id or query token appears in any URL;
   * a later login verifies with a TOTP code, another with a recovery code;
+  * device replacement from a verified session (operator code + password +
+    current device code), after which the old device and the old recovery
+    codes are rejected and the new device opens a session;
   * a Google-only admin sees its session reference and no password field;
   * no page errors and no horizontal overflow at 375 and 1280 px.
 """
@@ -204,6 +207,53 @@ def password_admin_flow(app, origin, browser, width):
     login_through_ui(page, origin, email)
     page.wait_for_selector("#mfaVerify:not([hidden])")
     page.fill("#mfaCode", recovery[0])
+    page.click("#mfaVerify button[type=submit]")
+    at(page, origin, "/stats")
+    assert is_admin(page)
+
+    # Device replacement from this verified session: operator code + password
+    # + a current code from the old device, then the new device's first code.
+    page.goto(origin + "/mfa")
+    page.wait_for_selector("#mfaReplace:not([hidden])")
+    page.click("#mfaReplace")
+    page.wait_for_selector("#mfaStart:not([hidden])")
+    assert page.is_visible("#mfaPassword") and page.is_visible("#mfaCurrent")
+    no_overflow(page, width, "replace start")
+    new_grant = issue_grant(app, user_id)
+    forget_step(app, user_id)
+    old_code = pyotp.TOTP(secret).now()
+    secrets_seen += [new_grant, old_code]
+    page.fill("#mfaGrant", new_grant)
+    page.fill("#mfaPassword", PASSWORD)
+    page.fill("#mfaCurrent", old_code)
+    page.click("#mfaStart button[type=submit]")
+    page.wait_for_selector("#mfaConfirm:not([hidden])")
+    new_secret = page.input_value("#mfaSecret")
+    assert new_secret and new_secret != secret
+    secrets_seen.append(new_secret)
+    page.fill("#mfaFirstCode", pyotp.TOTP(new_secret).now())
+    page.click("#mfaConfirm button[type=submit]")
+    page.wait_for_selector("#mfaRecovery:not([hidden])")
+    new_recovery = page.locator("#mfaRecoveryList code").all_inner_texts()
+    assert len(new_recovery) == 10 and not set(new_recovery) & set(recovery)
+    secrets_seen += new_recovery
+    assert is_admin(page)
+    context.close()
+
+    # The old device and the old recovery codes no longer open a session.
+    forget_step(app, user_id)
+    context, page = browser.context(width)
+    login_through_ui(page, origin, email)
+    page.wait_for_selector("#mfaVerify:not([hidden])")
+    for rejected in (pyotp.TOTP(secret).now(), recovery[1]):
+        page.fill("#mfaCode", rejected)
+        page.click("#mfaVerify button[type=submit]")
+        page.wait_for_selector("#mfaError:not([hidden])")
+        assert page.url == origin + "/mfa" and not is_admin(page)
+    forget_step(app, user_id)
+    new_code = pyotp.TOTP(new_secret).now()
+    secrets_seen.append(new_code)
+    page.fill("#mfaCode", new_code)
     page.click("#mfaVerify button[type=submit]")
     at(page, origin, "/stats")
     assert is_admin(page)
