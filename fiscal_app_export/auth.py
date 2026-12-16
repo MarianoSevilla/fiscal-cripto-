@@ -30,7 +30,7 @@ import os
 from functools import wraps
 from typing import Optional
 
-from flask import abort, current_app, redirect, session
+from flask import abort, current_app, redirect
 from flask_login import current_user, login_required
 
 # ── Conjuntos de emails por variable de entorno ───────────────────────────────
@@ -97,6 +97,8 @@ def is_owner() -> bool:
     No depende de MFA_ENFORCEMENT ni de ninguna lista de emails. Relee la
     cuenta en la base de datos en cada llamada, de modo que una suspensión o
     una revocación surten efecto incluso dentro de una petición ya iniciada.
+    Identidad de la cookie, versión de sesión, rol, suspensión y MFA se
+    evalúan sobre una única lectura de la fila, no sobre lecturas sucesivas.
     Ante cualquier duda (configuración, esquema, error) devuelve False.
     """
     try:
@@ -108,23 +110,25 @@ def is_owner() -> bool:
             return False
 
         import mfa
-        from models import db, identity_schema_ready
+        from models import identity_schema_ready
         if not identity_schema_ready():
             return False
-        user = current_user._get_current_object()
-        db.session.refresh(user, attribute_names=[
-            "password_hash", "google_id", "session_version", "role",
-            "is_active", "email_verified_at", "owner_suspended_at",
-        ])
+        user_id = current_user.id
+        state = mfa._state(user_id)
         return bool(
-            session.get("_user_id") == user.get_id()
-            and user.role == "admin"
-            and user.is_active
-            and user.email_verified_at is not None
-            and user.owner_suspended_at is None
-            and mfa.session_is_verified(user)
+            state is not None
+            and state.role == "admin"
+            and state.is_active
+            and state.email_verified_at is not None
+            and state.owner_suspended_at is None
+            and mfa._verified(user_id, state)
         )
     except Exception:
+        try:
+            from models import db
+            db.session.rollback()
+        except Exception:
+            pass
         current_app.logger.warning("owner_check_failed_closed")
         return False
 

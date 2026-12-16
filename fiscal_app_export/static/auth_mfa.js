@@ -3,7 +3,6 @@
  const $=id=>document.getElementById(id);
  const error=$('mfaError'),status=$('mfaStatus');
  const forms=['mfaVerify','mfaStart','mfaConfirm','mfaRecovery'];
- const next=new URLSearchParams(location.search).get('next')||'/dashboard';
  let grant='',state=null;
  function show(id,description){
   forms.forEach(f=>$(f).hidden=f!==id);
@@ -26,6 +25,10 @@
  function startView(){
   $('mfaPasswordField').hidden=!state.password_account;
   $('mfaCurrentField').hidden=!state.enrolled;
+  const ref=$('mfaReference');ref.hidden=!state.session_reference;
+  ref.textContent=state.session_reference?(state.password_account
+   ?'Referencia de esta sesión: '+state.session_reference+'. Si el responsable técnico la solicita, facilítasela.'
+   :'Referencia de esta sesión: '+state.session_reference+'. Facilítala al responsable técnico: el código de autorización se emite para esta sesión.'):'';
   show('mfaStart',state.enrolled
    ?'Para cambiar de dispositivo necesitas un código de autorización y un código del dispositivo actual.'
    :'Tu cuenta de administración necesita un segundo factor. Para activarlo necesitas un código de autorización.');
@@ -39,7 +42,7 @@
   });
  }
  onSubmit('mfaVerify',async()=>{
-  const data=await post('/api/mfa/verify',{code:$('mfaCode').value.trim(),next});
+  const data=await post('/api/mfa/verify',{code:$('mfaCode').value.trim()});
   location.assign(data.redirect_to);
  });
  onSubmit('mfaStart',async()=>{
@@ -54,6 +57,7 @@
   grant='';$('mfaSecret').value='';$('mfaFirstCode').value='';$('mfaUri').removeAttribute('href');
   const list=$('mfaRecoveryList');list.textContent='';
   data.recovery_codes.forEach(code=>{const li=document.createElement('li'),c=document.createElement('code');c.textContent=code;li.appendChild(c);list.appendChild(li)});
+  if(!data.signed_in)$('mfaContinue').href='/login/';
   show('mfaRecovery','Guarda estos códigos de recuperación en un lugar seguro. Cada uno sirve una vez y no volverán a mostrarse.');
   $('mfaReplace').hidden=true;
  });

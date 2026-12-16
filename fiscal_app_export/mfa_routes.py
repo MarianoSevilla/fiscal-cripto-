@@ -1,12 +1,10 @@
 """HTTP boundary for administrator MFA. Policy and storage live in mfa.py."""
-import time
-
 from flask import Blueprint, abort, jsonify, request, send_from_directory, session
 from flask_login import current_user, login_required, login_user, logout_user
+from sqlalchemy.orm.attributes import set_committed_value
 
 import mfa
-from auth_flow import safe_auth_next
-from models import User, db, identity_schema_ready
+from models import identity_schema_ready
 from security_events import log_event
 
 
@@ -22,11 +20,18 @@ def create_mfa_blueprint(limiter, stamp_login_session):
             abort(404)
         return current_user.id
 
+    def expected_version():
+        # The version this request's cookie authenticated with (checked by load_user).
+        return int(getattr(current_user, "session_version", 0) or 0)
+
     def unavailable():
         return error("La verificación en dos pasos no está disponible. Contacta con el responsable técnico.", 503)
 
     def locked():
         return error("Demasiados intentos. Espera 15 minutos antes de volver a intentarlo.", 429)
+
+    def stale():
+        return error("Tu sesión ya no es válida. Vuelve a iniciar sesión.", 401)
 
     @bp.after_request
     def no_store(response):
@@ -48,11 +53,17 @@ def create_mfa_blueprint(limiter, stamp_login_session):
         user_id = admin_id()
         if not identity_schema_ready():
             return unavailable()
-        state = mfa._state(user_id)
+        state, lid = mfa._state(user_id), mfa.login_id()
+        try:
+            reference = mfa.session_reference(lid) if lid else None
+        except mfa.MfaUnavailable:
+            return unavailable()
         return jsonify({
             "enrolled": state.mfa_enabled_at is not None,
-            "verified": mfa.session_is_verified(current_user),
-            "password_account": current_user.password_hash is not None,
+            "verified": mfa._verified(user_id, state),
+            "password_account": state.password_hash is not None,
+            # Not a secret: the operator needs it to issue a code for this login.
+            "session_reference": reference,
         })
 
     @bp.post("/api/mfa/verify")
@@ -62,25 +73,28 @@ def create_mfa_blueprint(limiter, stamp_login_session):
         user_id = admin_id()
         if not identity_schema_ready():
             return unavailable()
+        if mfa.login_id() is None:
+            return stale()
         data = request.get_json(silent=True) or {}
-        code = data.get("code")
+        code, version = data.get("code"), expected_version()
         try:
             mfa._key()
             if not mfa.reserve_attempt(user_id):
                 return locked()
-            if mfa.consume_totp(user_id, code):
+            if mfa.consume_totp(user_id, code, version):
                 event = "mfa_verified"
-            elif mfa.consume_recovery_code(user_id, code):
+            elif mfa.consume_recovery_code(user_id, code, version):
                 event = "mfa_recovery_used"
             else:
                 log_event("mfa_failed", "bad_code", user_id)
                 return error("El código no es válido.", 401)
+            mfa.clear_attempts(user_id)
+            if not mfa.mark_session(user_id):
+                return stale()
         except mfa.MfaUnavailable:
             return unavailable()
-        mfa.clear_attempts(user_id)
-        mfa.mark_session(current_user)
         log_event(event, "ok", user_id)
-        return jsonify({"redirect_to": safe_auth_next(data.get("next"))})
+        return jsonify({"redirect_to": mfa.take_next()})
 
     @bp.post("/api/mfa/enroll/start")
     @limiter.limit("10 per 15 minutes", override_defaults=True)
@@ -89,34 +103,44 @@ def create_mfa_blueprint(limiter, stamp_login_session):
         user_id = admin_id()
         if not identity_schema_ready():
             return unavailable()
+        lid, version = mfa.login_id(), expected_version()
+        if lid is None:
+            return stale()
         data = request.get_json(silent=True) or {}
         try:
             mfa._key()
             if not mfa.reserve_attempt(user_id):
                 return locked()
             state = mfa._state(user_id)
-            if not mfa.grant_is_valid(state, data.get("grant")):
+            if not mfa.cookie_matches(user_id, state):
+                return stale()
+            digest = mfa.matching_grant(state, data.get("grant"), lid)
+            if digest is None:
                 log_event("mfa_failed", "bad_grant", user_id)
-                return error("El código de autorización no es válido o ha caducado.", 401)
-            if current_user.password_hash is not None:
+                return error("El código de autorización no es válido, ha caducado "
+                             "o no corresponde a esta sesión.", 401)
+            if state.password_hash is not None:
                 password = data.get("password")
-                reauthenticated = isinstance(password, str) and current_user.check_password(password)
-                message = "La contraseña no es correcta."
-            else:
-                started = session.get("auth_started_at")
-                reauthenticated = (type(started) is int
-                                   and 0 <= time.time() - started <= mfa.FRESH_LOGIN_SECONDS)
-                message = "Cierra sesión, vuelve a entrar con Google y repite el alta en menos de 10 minutos."
-            if not reauthenticated:
-                log_event("mfa_failed", "bad_reauth", user_id)
-                return error(message, 401)
-            if state.mfa_enabled_at is not None and not mfa.consume_totp(user_id, data.get("code")):
+                if not (isinstance(password, str) and current_user.check_password(password)):
+                    log_event("mfa_failed", "bad_reauth", user_id)
+                    return error("La contraseña no es correcta.", 401)
+            # A Google-only account reaches this point only with a code issued
+            # by the operator for this login's session reference: that is its
+            # reauthentication (Google offers no verifiable proof of one).
+            replacing = state.mfa_enabled_at is not None
+            if replacing and not mfa.consume_totp(user_id, data.get("code"), version):
                 log_event("mfa_failed", "bad_code", user_id)
                 return error("Para sustituir el dispositivo hace falta un código válido del dispositivo actual.", 401)
-            secret, uri = mfa.begin_enrolment(user_id, current_user.email)
+            started = mfa.begin_enrolment(
+                user_id, current_user.email, digest=digest, lid=lid, expected_version=version,
+                current_secret=state.mfa_secret_encrypted if replacing else None)
         except mfa.MfaUnavailable:
             return unavailable()
+        if started is None:
+            log_event("mfa_failed", "bad_grant", user_id)
+            return error("La autorización ya no es válida. Solicita otra.", 401)
         mfa.clear_attempts(user_id)
+        secret, uri = started
         return jsonify({"secret": secret, "uri": uri})
 
     @bp.post("/api/mfa/enroll/confirm")
@@ -126,26 +150,35 @@ def create_mfa_blueprint(limiter, stamp_login_session):
         user_id = admin_id()
         if not identity_schema_ready():
             return unavailable()
+        lid, version = mfa.login_id(), expected_version()
+        if lid is None:
+            return stale()
         data = request.get_json(silent=True) or {}
         try:
             mfa._key()
             if not mfa.reserve_attempt(user_id):
                 return locked()
-            codes = mfa.finish_enrolment(user_id, data.get("grant"), data.get("code"))
+            codes = mfa.finish_enrolment(user_id, data.get("grant"), data.get("code"),
+                                         lid=lid, expected_version=version)
         except mfa.MfaUnavailable:
             return unavailable()
         if codes is None:
             log_event("mfa_failed", "bad_code", user_id)
             return error("No se ha podido confirmar. Revisa el código de la aplicación o solicita otra autorización.", 401)
-        # Activation revoked every earlier cookie, including this one. Issue a new one.
-        db.session.expire_all()
-        user = db.session.get(User, user_id)
+        # Activation revoked every earlier cookie, including this one. The new
+        # cookie carries exactly the version this UPDATE wrote, never a re-read
+        # one: if a revocation lands after it, the new cookie is already dead.
+        user = current_user._get_current_object()
+        set_committed_value(user, "session_version", version + 1)
         logout_user()
         session.clear()
         login_user(user, remember=False)
         stamp_login_session()
-        mfa.mark_session(user)
-        return jsonify({"recovery_codes": codes})
+        signed_in = mfa.mark_session(user_id)
+        if not signed_in:
+            logout_user()
+            session.clear()
+        return jsonify({"recovery_codes": codes, "signed_in": signed_in})
 
     @bp.post("/api/logout-all")
     @limiter.limit("10 per hour", override_defaults=True)

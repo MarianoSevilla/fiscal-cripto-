@@ -265,6 +265,80 @@ db.init_app(app)
 bcrypt.init_app(app)
 migrate = Migrate(app, db)
 
+# ── CADUCIDAD DE SESIÓN ──────────────────────
+# Registrada antes que cualquier otro hook que dependa de la identidad: una
+# sesión caducada se cierra antes del filtro MFA y de los hooks de créditos.
+# Límite por inactividad, aplicado en servidor; no confiar en cerrar pestañas.
+_USER_IDLE_TTL_S = 30 * 60
+_STAFF_IDLE_TTL_S = 15 * 60
+_STAFF_ABSOLUTE_TTL_S = 8 * 60 * 60
+_AUTH_CREATED_KEY = "auth_started_at"
+_AUTH_ACTIVITY_KEY = "auth_last_activity_at"
+
+
+def _stamp_login_session() -> None:
+    """Inicializa una sesión sin remember-cookie, tanto para password como Google."""
+    now = int(time.time())
+    session.permanent = False
+    session[_AUTH_CREATED_KEY] = now
+    session[_AUTH_ACTIVITY_KEY] = now
+    # Identificador aleatorio de este inicio de sesión: distingue dos accesos
+    # del mismo segundo y vincula a él la MFA y el enrolamiento.
+    session[mfa.LOGIN_ID_KEY] = secrets.token_urlsafe(32)
+    # Borra también una posible cookie remember emitida por la versión anterior.
+    session["_remember"] = "clear"
+
+
+def _expire_login_session() -> None:
+    """Revoca la sesión actual (y remember heredado) antes de autorizar la ruta."""
+    logout_user()
+    session.clear()
+    session["_remember"] = "clear"
+    g.session_expired = True
+
+
+@app.before_request
+def enforce_session_expiry():
+    """Caducidad comprobada en cada petición, sin almacenar timestamps en BD.
+
+    Una sesión antigua sin sellos de caducidad exige un nuevo acceso. Nunca
+    se reconstituye la identidad desde una cookie remember persistente.
+    No contar /api/me ni assets como actividad humana.
+    """
+    if "_user_id" not in session:
+        if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
+            logout_user()
+            session["_remember"] = "clear"
+        return
+
+    now = int(time.time())
+    started = session.get(_AUTH_CREATED_KEY)
+    last = session.get(_AUTH_ACTIVITY_KEY)
+    if (type(started) is not int or type(last) is not int
+            or started > now or last > now or last < started):
+        _expire_login_session()
+        return
+
+    if not current_user.is_authenticated:
+        _expire_login_session()
+        return
+
+    # El rol, no el acceso efectivo: un admin pendiente de MFA conserva los plazos de staff.
+    staff = getattr(current_user, "role", None) == "admin" or _role_is_fiscal_advisor()
+    idle_limit = _STAFF_IDLE_TTL_S if staff else _USER_IDLE_TTL_S
+    if now - last >= idle_limit or (staff and now - started >= _STAFF_ABSOLUTE_TTL_S):
+        _expire_login_session()
+        return
+
+    # Solo peticiones funcionales prolongan la sesión, no los assets ni el
+    # sondeo /api/me. Las escrituras no son excluidas del límite de caducidad.
+    if request.path != "/api/me" and not request.path.startswith("/static/"):
+        session[_AUTH_ACTIVITY_KEY] = now
+    # Elimina remember heredado incluso si la sesión firmada sigue vigente.
+    if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
+        session["_remember"] = "clear"
+
+
 # ── MFA / PROPIETARIO ─────────────────────────
 app.config["MFA_ENCRYPTION_KEY"] = os.environ.get("MFA_ENCRYPTION_KEY", "")
 # Apagado solo si está ausente o es exactamente false: un valor mal escrito exige MFA.
@@ -272,8 +346,8 @@ app.config["MFA_ENFORCEMENT"] = (
     os.environ.get("MFA_ENFORCEMENT", "").strip().lower() not in {"", "false"}
 )
 app.config["OWNER_USER_ID"] = os.environ.get("OWNER_USER_ID", "")
-# Debe registrarse antes que los hooks de créditos, que reservan saldo: una
-# sesión de administrador sin segundo factor no puede llegar a ellos.
+# Después de la caducidad de sesión y antes que los hooks de créditos, que
+# reservan saldo: una sesión de administrador sin segundo factor no llega a ellos.
 app.before_request(mfa.gate_request)
 mfa.register_cli(app)
 
@@ -382,74 +456,6 @@ def load_user(user_id: str):
     if not user or not user.is_active or not hmac.compare_digest(user.get_id(), user_id):
         return None
     return user
-
-# Límite por inactividad, aplicado en servidor; no confiar en cerrar pestañas.
-_USER_IDLE_TTL_S = 30 * 60
-_STAFF_IDLE_TTL_S = 15 * 60
-_STAFF_ABSOLUTE_TTL_S = 8 * 60 * 60
-_AUTH_CREATED_KEY = "auth_started_at"
-_AUTH_ACTIVITY_KEY = "auth_last_activity_at"
-
-
-def _stamp_login_session() -> None:
-    """Inicializa una sesión sin remember-cookie, tanto para password como Google."""
-    now = int(time.time())
-    session.permanent = False
-    session[_AUTH_CREATED_KEY] = now
-    session[_AUTH_ACTIVITY_KEY] = now
-    # Borra también una posible cookie remember emitida por la versión anterior.
-    session["_remember"] = "clear"
-
-
-def _expire_login_session() -> None:
-    """Revoca la sesión actual (y remember heredado) antes de autorizar la ruta."""
-    logout_user()
-    session.clear()
-    session["_remember"] = "clear"
-    g.session_expired = True
-
-
-@app.before_request
-def enforce_session_expiry():
-    """Caducidad comprobada en cada petición, sin almacenar timestamps en BD.
-
-    Una sesión antigua sin sellos de caducidad exige un nuevo acceso. Nunca
-    se reconstituye la identidad desde una cookie remember persistente.
-    No contar /api/me ni assets como actividad humana.
-    """
-    if "_user_id" not in session:
-        if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
-            logout_user()
-            session["_remember"] = "clear"
-        return
-
-    now = int(time.time())
-    started = session.get(_AUTH_CREATED_KEY)
-    last = session.get(_AUTH_ACTIVITY_KEY)
-    if (type(started) is not int or type(last) is not int
-            or started > now or last > now or last < started):
-        _expire_login_session()
-        return
-
-    if not current_user.is_authenticated:
-        _expire_login_session()
-        return
-
-    # El rol, no el acceso efectivo: un admin pendiente de MFA conserva los plazos de staff.
-    staff = getattr(current_user, "role", None) == "admin" or _role_is_fiscal_advisor()
-    idle_limit = _STAFF_IDLE_TTL_S if staff else _USER_IDLE_TTL_S
-    if now - last >= idle_limit or (staff and now - started >= _STAFF_ABSOLUTE_TTL_S):
-        _expire_login_session()
-        return
-
-    # Solo peticiones funcionales prolongan la sesión, no los assets ni el
-    # sondeo /api/me. Las escrituras no son excluidas del límite de caducidad.
-    if request.path != "/api/me" and not request.path.startswith("/static/"):
-        session[_AUTH_ACTIVITY_KEY] = now
-    # Elimina remember heredado incluso si la sesión firmada sigue vigente.
-    if request.cookies.get(app.config.get("REMEMBER_COOKIE_NAME", "remember_token")):
-        session["_remember"] = "clear"
-
 
 @login_manager.unauthorized_handler
 def unauthorized():

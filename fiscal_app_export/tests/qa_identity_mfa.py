@@ -1,6 +1,8 @@
 """MFA, session revocation and owner checks. Run through test_identity_mfa.py."""
 import logging
 import os
+import secrets
+import stat
 import time
 from datetime import datetime, timedelta
 from io import StringIO
@@ -90,6 +92,7 @@ def google_session(user_id, age=0):
         sess["_user_id"] = identity
         sess["auth_started_at"] = now - age
         sess["auth_last_activity_at"] = now
+        sess["auth_login_id"] = secrets.token_urlsafe(32)
     return client
 
 
@@ -99,13 +102,18 @@ def copy_of(client):
     return clone
 
 
-def grant_for(user_id):
+def grant_for(user_id, reference=None):
     with app.app_context():
-        return mfa.issue_grant(user_id)
+        return mfa.issue_grant(user_id, reference)
+
+
+def reference_of(client):
+    return client.get("/api/mfa/status").json["session_reference"]
 
 
 def enrol(client, user_id, password=PASSWORD):
-    grant = grant_for(user_id)
+    # A Google-only account can only use a code issued for this very login.
+    grant = grant_for(user_id, None if password else reference_of(client))
     payload = {"grant": grant} if password is None else {"grant": grant, "password": password}
     started = client.post("/api/mfa/enroll/start", json=payload)
     assert started.status_code == 200, started.json
@@ -232,13 +240,104 @@ def test_password_alone_reaches_nothing(enrolled, method, path):
 def test_pages_send_a_half_authenticated_admin_to_mfa(enrolled, path):
     response = login().get(path)
     assert response.status_code == 302
-    assert response.headers["Location"].startswith("/mfa?next=")
+    assert response.headers["Location"] == "/mfa"
+
+
+def test_mfa_redirect_carries_no_query_and_returns_to_the_path(enrolled):
+    user_id, _, secret, _ = enrolled
+    client = login()
+    response = client.get("/stats?token=synthetic-secret-value&email=a@b.invalid")
+    assert response.headers["Location"] == "/mfa"
+    with client.session_transaction() as sess:
+        assert sess["mfa_next"] == "/stats"
+        assert "synthetic-secret-value" not in repr(dict(sess))
+    done = verify(client, fresh_code(user_id, secret))
+    assert done.json == {"redirect_to": "/stats"}
+
+
+def test_routes_with_url_variables_are_never_kept_as_destination(enrolled):
+    client = login()
+    response = client.get("/reset-password/synthetic-reset-token")
+    assert response.headers["Location"] == "/mfa"
+    with client.session_transaction() as sess:
+        assert "mfa_next" not in sess
+
+
+def test_verify_ignores_a_client_supplied_destination(enrolled):
+    user_id, _, secret, _ = enrolled
+    client = login()
+    response = client.post("/api/mfa/verify", json={
+        "code": fresh_code(user_id, secret), "next": "/stats?token=x"})
+    assert response.json == {"redirect_to": "/dashboard"}
 
 
 def test_gate_runs_before_the_credit_hooks():
     hooks = app.before_request_funcs[None]
     names = [f.__name__ for f in hooks]
     assert names.index("gate_request") < names.index("_require_authorized_credit_run")
+
+
+def test_session_expiry_runs_before_the_gate_and_every_identity_hook():
+    names = [f.__name__ for f in app.before_request_funcs[None]]
+    expiry = names.index("enforce_session_expiry")
+    # Only the identity-free lab/staging lockdowns may run before it.
+    assert set(names[:expiry]) <= {"_lab_preflight_lockdown", "_staging_preflight_lockdown"}
+    assert expiry < names.index("gate_request") < names.index("_require_authorized_credit_run")
+
+
+def _expire(client, idle=3600):
+    with client.session_transaction() as sess:
+        sess["auth_last_activity_at"] -= idle
+        sess["auth_started_at"] -= idle
+
+
+@pytest.mark.parametrize("path", ["/api/analizar", "/api/binance/analizar",
+                                  "/api/kucoin/analizar", "/api/bitget/analizar"])
+@pytest.mark.parametrize("expiry", ["idle", "absolute"])
+def test_expired_admin_session_cannot_reserve_credits(enrolled, path, expiry):
+    import credits_routes
+    _, client, _, _ = enrolled
+    assert is_admin_session(client)
+    if expiry == "idle":
+        _expire(client)
+    else:
+        with client.session_transaction() as sess:
+            sess["auth_started_at"] -= app_module._STAFF_ABSOLUTE_TTL_S + 5
+    calls = []
+
+    def reserve(**kwargs):
+        calls.append(kwargs)
+        raise AssertionError("credit reservation reached with an expired session")
+
+    with patch.object(credits_routes, "_pilot_ready", return_value=True), \
+         patch.object(credits_routes, "try_acquire_analysis_lock", side_effect=reserve):
+        response = client.post(path, data={}, headers={"X-Credit-Analysis-ID": "1"})
+    # First the effect: no reservation may even be attempted. Then the answer.
+    assert calls == [], "credit reservation attempted with an expired session"
+    assert response.status_code == 401 and response.json["code"] == "session_expired"
+
+
+def test_live_admin_session_does_reach_the_credit_hook(enrolled):
+    # Control for the test above: the same request on a live session does reserve.
+    import credits_routes
+    _, client, _, _ = enrolled
+    calls = []
+    with patch.object(credits_routes, "_pilot_ready", return_value=True), \
+         patch.object(credits_routes, "try_acquire_analysis_lock",
+                      side_effect=lambda **kw: calls.append(kw)):
+        client.post("/api/analizar", data={}, headers={"X-Credit-Analysis-ID": "1"})
+    assert len(calls) == 1
+
+
+def test_expired_session_has_no_privileged_effect(enrolled):
+    user_id, client, secret, _ = enrolled
+    _expire(client)
+    version = row(user_id, "session_version")[0]
+    assert client.post("/api/logout-all", json={}).status_code == 401
+    assert row(user_id, "session_version")[0] == version
+    code = fresh_code(user_id, secret)
+    assert verify(client, code).status_code == 401
+    assert tuple(row(user_id, "mfa_failed_count", "mfa_last_used_step")) == (0, None)
 
 
 def test_me_discloses_nothing_before_the_second_factor(enrolled):
@@ -283,12 +382,30 @@ def test_logout_of_a_half_session_does_not_evict_the_real_admin(enrolled):
 def test_marker_from_one_login_is_useless_in_another(enrolled):
     _, client, _, _ = enrolled
     with client.session_transaction() as sess:
-        marker = sess["mfa_ok"]
+        marker, started = sess["mfa_ok"], sess["auth_started_at"]
     other = login()
     with other.session_transaction() as sess:
-        sess["auth_started_at"] -= 5
+        # Same second, same credentials: only the random login id differs.
+        sess["auth_started_at"] = started
         sess["mfa_ok"] = marker
     assert other.get("/api/me").json == {"user": None, "mfa_required": True}
+
+
+def test_every_login_gets_its_own_random_id():
+    make_user(role="user")
+    ids = set()
+    for _ in range(5):
+        with login().session_transaction() as sess:
+            ids.add(sess["auth_login_id"])
+    assert len(ids) == 5 and all(len(i) >= 43 for i in ids)
+
+
+def test_session_without_login_id_is_never_verified(enrolled):
+    user_id, client, secret, _ = enrolled
+    with client.session_transaction() as sess:
+        del sess["auth_login_id"]
+    assert client.get("/api/me").json == {"user": None, "mfa_required": True}
+    assert verify(client, fresh_code(user_id, secret)).status_code == 401
 
 
 def test_session_key_alone_cannot_mint_the_marker(enrolled):
@@ -299,8 +416,8 @@ def test_session_key_alone_cannot_mint_the_marker(enrolled):
         user = db.session.get(User, user_id)
         identity, enabled = user.get_id(), user.mfa_enabled_at
     with client.session_transaction() as sess:
-        key = hmac.new(app.config["SECRET_KEY"].encode(), b"mfa-session-marker-v1", hashlib.sha256).digest()
-        message = f"{identity}\0{enabled.isoformat()}\0{sess['auth_started_at']}"
+        key = hmac.new(app.config["SECRET_KEY"].encode(), b"mfa-session-marker-v2", hashlib.sha256).digest()
+        message = f"{identity}\0{enabled.isoformat()}\0{sess['auth_login_id']}"
         sess["mfa_ok"] = hmac.new(key, message.encode(), hashlib.sha256).hexdigest()
     assert client.get("/api/me").json == {"user": None, "mfa_required": True}
 
@@ -389,13 +506,51 @@ def test_enrolment_needs_reauthentication(password):
     assert response.status_code == 401
 
 
-def test_google_enrolment_needs_a_recent_login():
+def test_google_account_cannot_get_an_unbound_operator_code():
     user_id = make_user(google_id="synthetic-sub")
-    grant = grant_for(user_id)
-    stale = google_session(user_id, age=mfa.FRESH_LOGIN_SECONDS + 5)
-    assert stale.post("/api/mfa/enroll/start", json={"grant": grant}).status_code == 401
+    with pytest.raises(ValueError):
+        grant_for(user_id)
+    assert row(user_id, "mfa_grant_hash")[0] is None
+
+
+def test_recent_google_login_is_not_a_reauthentication():
+    # A login of a few seconds ago proves nothing about Google: without a code
+    # issued for this login the enrolment does not start.
+    user_id = make_user(google_id="synthetic-sub")
     fresh = google_session(user_id)
-    assert fresh.post("/api/mfa/enroll/start", json={"grant": grant}).status_code == 200
+    other = google_session(user_id)
+    grant = grant_for(user_id, reference_of(other))
+    assert fresh.post("/api/mfa/enroll/start", json={"grant": grant}).status_code == 401
+    assert row(user_id, "mfa_pending_secret_encrypted")[0] is None
+    assert other.post("/api/mfa/enroll/start", json={"grant": grant}).status_code == 200
+
+
+def test_google_code_works_only_in_the_login_it_was_issued_for():
+    user_id = make_user(google_id="synthetic-sub")
+    first = google_session(user_id)
+    grant = grant_for(user_id, reference_of(first))
+    secret = first.post("/api/mfa/enroll/start", json={"grant": grant}).json["secret"]
+    # A later login of the same account (for example a stolen Google session).
+    later = google_session(user_id)
+    assert later.post("/api/mfa/enroll/confirm", json={
+        "grant": grant, "code": pyotp.TOTP(secret).now()}).status_code == 401
+    assert row(user_id, "mfa_enabled_at")[0] is None
+    assert first.post("/api/mfa/enroll/confirm", json={
+        "grant": grant, "code": pyotp.TOTP(secret).now()}).status_code == 200
+
+
+def test_ordinary_google_login_is_unchanged():
+    user_id = make_user(role="user", google_id="synthetic-sub-user")
+    client = google_session(user_id)
+    assert client.get("/api/me").json["user"] is not None
+
+
+@pytest.mark.parametrize("bad", ["", "ABC", "ABCD-EFG!", "ABCD-EFGH-IJ", 7])
+def test_malformed_session_reference_is_refused(bad):
+    user_id = make_user(google_id="synthetic-sub")
+    with app.app_context(), pytest.raises(ValueError):
+        mfa.issue_grant(user_id, bad)
+    assert row(user_id, "mfa_grant_hash")[0] is None
 
 
 def test_pending_enrolment_cannot_be_confirmed_without_the_operator_code():
@@ -443,6 +598,212 @@ def test_operator_code_is_only_issued_to_active_admins():
     user_id = make_user(role="user")
     result = app.test_cli_runner().invoke(args=["mfa-issue-code", "--user-id", str(user_id)])
     assert result.exit_code != 0
+    assert row(user_id, "mfa_grant_hash")[0] is None
+
+
+# ── enrolment bound to grant, login and session version ──────────────────────
+
+def start_enrolment(client, user_id):
+    grant = grant_for(user_id)
+    started = client.post("/api/mfa/enroll/start", json={"grant": grant, "password": PASSWORD})
+    assert started.status_code == 200, started.json
+    return grant, started.json["secret"]
+
+
+def test_confirmation_from_another_login_is_refused():
+    user_id = make_user()
+    first, second = login(), login()
+    grant, secret = start_enrolment(first, user_id)
+    response = second.post("/api/mfa/enroll/confirm",
+                           json={"grant": grant, "code": pyotp.TOTP(secret).now()})
+    assert response.status_code == 401
+    assert row(user_id, "mfa_enabled_at")[0] is None
+
+
+def test_pending_factor_is_bound_to_the_grant_used_to_start_it():
+    user_id = make_user()
+    client = login()
+    _, secret = start_enrolment(client, user_id)
+    pending = row(user_id, "mfa_pending_secret_encrypted")[0]
+    other = grant_for(user_id)  # clears the pending factor; put it back
+    set_columns(user_id, mfa_pending_secret_encrypted=pending)
+    # Same login, a different valid grant: the pending factor does not open.
+    assert client.post("/api/mfa/enroll/confirm", json={
+        "grant": other, "code": pyotp.TOTP(secret).now()}).status_code == 401
+
+
+def _operator(action, user_id):
+    if action == "reissue":
+        return grant_for(user_id)
+    command = {"revoke": "revoke-sessions", "suspend": "owner-suspend", "reset": "mfa-reset"}[action]
+    result = app.test_cli_runner().invoke(args=[command, "--user-id", str(user_id)])
+    assert result.exit_code == 0, result.output
+    return None
+
+
+def _between(target, hook, *, after=False):
+    """Run hook() in another connection just before (or after) target runs."""
+    real = getattr(mfa, target)
+
+    def wrapper(*args, **kwargs):
+        if not after:
+            hook()
+        result = real(*args, **kwargs)
+        if after:
+            hook()
+        return result
+
+    return patch.object(mfa, target, side_effect=wrapper)
+
+
+@pytest.mark.parametrize("action", ["revoke", "suspend", "reset", "reissue"])
+def test_operator_action_between_check_and_activation_wins(action):
+    user_id = make_user()
+    client = login()
+    grant, secret = start_enrolment(client, user_id)
+    version = row(user_id, "session_version")[0]
+    # The request has already read the account; the operator acts before its UPDATE.
+    with _between("_new_recovery_codes", lambda: _operator(action, user_id)):
+        response = client.post("/api/mfa/enroll/confirm",
+                               json={"grant": grant, "code": pyotp.TOTP(secret).now()})
+    assert response.status_code == 401
+    assert row(user_id, "mfa_enabled_at", "mfa_secret_encrypted") == (None, None)
+    expected = version if action == "reissue" else version + 1
+    assert row(user_id, "session_version")[0] == expected
+
+
+@pytest.mark.parametrize("action", ["revoke", "suspend", "reset"])
+def test_revocation_after_activation_leaves_no_valid_session(action):
+    user_id = make_user()
+    client = login()
+    grant, secret = start_enrolment(client, user_id)
+    version = row(user_id, "session_version")[0]
+    with _between("finish_enrolment", lambda: _operator(action, user_id), after=True):
+        response = client.post("/api/mfa/enroll/confirm",
+                               json={"grant": grant, "code": pyotp.TOTP(secret).now()})
+    assert response.status_code == 200
+    assert response.json["signed_in"] is False
+    # The activation wrote version + 1, the operator version + 2.
+    assert row(user_id, "session_version")[0] == version + 2
+    assert client.get("/api/me").json["user"] is None
+
+
+@pytest.mark.parametrize("action", ["revoke", "suspend", "reset", "reissue"])
+def test_operator_action_during_start_stores_nothing(action):
+    user_id = make_user()
+    client = login()
+    grant = grant_for(user_id)
+    with _between("_encrypt_pending", lambda: _operator(action, user_id)):
+        response = client.post("/api/mfa/enroll/start",
+                               json={"grant": grant, "password": PASSWORD})
+    assert response.status_code == 401
+    assert row(user_id, "mfa_pending_secret_encrypted")[0] is None
+
+
+def test_reissued_code_voids_the_enrolment_in_progress():
+    user_id = make_user()
+    client = login()
+    grant, secret = start_enrolment(client, user_id)
+    new_grant = grant_for(user_id)
+    for candidate in (grant, new_grant):
+        assert client.post("/api/mfa/enroll/confirm", json={
+            "grant": candidate, "code": pyotp.TOTP(secret).now()}).status_code == 401
+    assert row(user_id, "mfa_enabled_at")[0] is None
+
+
+def test_new_session_carries_the_written_version_not_a_reread_one():
+    user_id = make_user()
+    client = login()
+    grant, secret = start_enrolment(client, user_id)
+    version = row(user_id, "session_version")[0]
+    response = client.post("/api/mfa/enroll/confirm",
+                           json={"grant": grant, "code": pyotp.TOTP(secret).now()})
+    assert response.json["signed_in"] is True
+    with client.session_transaction() as sess:
+        cookie = sess["_user_id"]
+    with app.app_context():
+        user = db.session.get(User, user_id)
+        expected = session_identity(user.id, user.password_hash, None,
+                                    app.config["SECRET_KEY"], version + 1)
+    assert cookie == expected
+
+
+@pytest.mark.parametrize("action", ["revoke", "suspend", "reset"])
+def test_verification_racing_a_revocation_marks_nothing(enrolled, action):
+    user_id, _, secret, _ = enrolled
+    client = login()
+    code = fresh_code(user_id, secret)
+    with _between("_matching_step", lambda: _operator(action, user_id)):
+        response = verify(client, code)
+    assert response.status_code == 401
+    with client.session_transaction() as sess:
+        assert "mfa_ok" not in sess
+
+
+def test_recovery_code_racing_a_revocation_is_not_spent(enrolled):
+    user_id, _, _, recovery = enrolled
+    client = login()
+    before = row(user_id, "mfa_recovery_hashes")[0]
+    real = mfa._bcrypt.checkpw
+    fired = []
+
+    def checkpw(*args):
+        if not fired:
+            fired.append(1)
+            _operator("revoke", user_id)
+        return real(*args)
+
+    with patch.object(mfa._bcrypt, "checkpw", side_effect=checkpw):
+        assert verify(client, recovery[0]).status_code == 401
+    assert row(user_id, "mfa_recovery_hashes")[0] == before
+
+
+# ── operator code issuance ────────────────────────────────────────────────────
+
+def test_issue_code_refuses_a_non_interactive_output():
+    user_id = make_user()
+    result = app.test_cli_runner().invoke(args=["mfa-issue-code", "--user-id", str(user_id)])
+    assert result.exit_code != 0
+    assert "non-interactive" in result.output
+    assert row(user_id, "mfa_grant_hash")[0] is None
+
+
+def test_issue_code_to_a_private_file(tmp_path):
+    user_id = make_user()
+    target = tmp_path / "code.txt"
+    runner = app.test_cli_runner()
+    result = runner.invoke(args=["mfa-issue-code", "--user-id", str(user_id),
+                                 "--output-file", str(target)])
+    assert result.exit_code == 0, result.output
+    grant = target.read_text().strip()
+    assert grant and grant not in result.output
+    assert stat.S_IMODE(target.stat().st_mode) == 0o600
+    assert row(user_id, "mfa_grant_hash")[0] == mfa._grant_digest(grant)
+    again = runner.invoke(args=["mfa-issue-code", "--user-id", str(user_id),
+                                "--output-file", str(target)])
+    assert again.exit_code != 0 and target.read_text().strip() == grant
+
+
+def test_issue_code_for_a_google_session_reference(tmp_path):
+    user_id = make_user(google_id="synthetic-sub")
+    client = google_session(user_id)
+    reference = reference_of(client)
+    target = tmp_path / "code.txt"
+    result = app.test_cli_runner().invoke(args=[
+        "mfa-issue-code", "--user-id", str(user_id), "--session-ref", reference.lower(),
+        "--output-file", str(target)])
+    assert result.exit_code == 0, result.output
+    grant = target.read_text().strip()
+    assert client.post("/api/mfa/enroll/start", json={"grant": grant}).status_code == 200
+
+
+def test_issue_code_without_reference_for_google_account_fails(tmp_path):
+    user_id = make_user(google_id="synthetic-sub")
+    target = tmp_path / "code.txt"
+    result = app.test_cli_runner().invoke(args=[
+        "mfa-issue-code", "--user-id", str(user_id), "--output-file", str(target)])
+    assert result.exit_code != 0
+    assert not target.exists()
     assert row(user_id, "mfa_grant_hash")[0] is None
 
 
@@ -667,10 +1028,33 @@ def test_reactivation_does_not_resurrect_old_sessions(owner):
     assert not owns(client)
 
 
-def test_owner_check_fails_closed_on_database_error(owner):
-    with patch.object(mfa, "session_is_verified", side_effect=RuntimeError("boom")), \
+@pytest.mark.parametrize("target", ["_state", "_verified"])
+def test_owner_check_fails_closed_on_database_error(owner, target):
+    assert owns(owner[1])
+    with patch.object(mfa, target, side_effect=RuntimeError("boom")), \
          patch.object(mfa, "access_blocked", return_value=False):
         assert not owns(owner[1])
+
+
+def test_owner_state_is_read_once_per_check(owner):
+    user_id, client = owner
+    calls = []
+    real = mfa._state
+
+    def counting(uid):
+        calls.append(uid)
+        return real(uid)
+
+    with patch.object(mfa, "_state", side_effect=counting), \
+         patch.object(mfa, "access_blocked", return_value=False):
+        assert owns(client)
+    assert calls == [user_id]
+
+
+def test_mfa_gate_fails_closed_on_database_error(enrolled):
+    _, client, _, _ = enrolled
+    with patch.object(mfa, "_state", side_effect=RuntimeError("boom")):
+        assert client.get("/api/me").json == {"user": None, "mfa_required": True}
 
 
 # ── events ────────────────────────────────────────────────────────────────────
@@ -689,6 +1073,10 @@ def test_events_are_recorded_without_sensitive_data():
         recovery = client.post("/api/mfa/enroll/confirm",
                                json={"grant": grant, "code": code}).json["recovery_codes"]
         half = login()
+        with half.session_transaction() as sess:
+            login_ids = [sess["auth_login_id"]]
+        reference = reference_of(half)
+        half.get("/stats?token=synthetic-query-token")
         half.get("/api/stats")
         verify(half, "abcdef")
         assert verify(half, recovery[0]).status_code == 200
@@ -704,6 +1092,7 @@ def test_events_are_recorded_without_sensitive_data():
                   "mfa_recovery_used", "owner_suspended", "mfa_reset", "password_changed"):
         assert f'"security_event": "{event}"' in log, event
     for sensitive in (PASSWORD, "another synthetic phrase", secret, code, grant, *recovery,
+                      *login_ids, reference, "synthetic-query-token", "token",
                       "admin@example.invalid", "@"):
         assert sensitive not in log
 
