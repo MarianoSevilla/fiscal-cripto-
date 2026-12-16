@@ -993,7 +993,7 @@ app.register_blueprint(create_mfa_blueprint(limiter, lambda: _stamp_login_sessio
 # ── BLOQUEO CONCURRENTE DE ANÁLISIS ───────────────────────────────────────────
 # Set de user_ids con un análisis actualmente en proceso (en este worker).
 # Evita que el mismo usuario lance varios análisis simultáneos.
-# Aplica a todos los usuarios, incluidos admins (exentos del rate limit, no de esto).
+# Aplica a todos los usuarios, incluidos admins y propietario.
 # Sin Redis: protección por proceso; para cobertura multi-worker → FASE 2B.
 _analisis_en_curso: set = set()
 _analisis_lock = threading.Lock()
@@ -3076,7 +3076,7 @@ def _token_pdf_diagnostico_fifo(borrador):
 
 @app.route("/api/fifo/diagnostico-pdf", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", exempt_when=_is_admin)
+@limiter.limit("20 per hour")
 def descargar_pdf_diagnostico_fifo():
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
     from binance_diagnostico_pdf import generar_pdf_diagnostico_binance
@@ -3117,7 +3117,7 @@ def _respuesta_provisional_fifo(exchange, clasificador, ejercicio, archivos, alc
 
 @app.route("/api/binance/diagnostico-pdf", methods=["POST"])
 @login_required
-@limiter.limit("20 per hour", exempt_when=_is_admin)
+@limiter.limit("20 per hour")
 def descargar_pdf_diagnostico_binance():
     """Descarga PDF documental firmado: NO usa la ruta del informe fiscal."""
     from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
@@ -3230,9 +3230,9 @@ def api_binance_anos():
 
 @app.route("/api/binance/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_binance_multi():
     """Análisis fiscal Binance multifuente; aislado del endpoint legacy single-file."""
     uid = current_user.id
@@ -3723,16 +3723,15 @@ def _diagnostico_archivo_voluntario_impl():
 
 @app.route("/api/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar():
     uid      = current_user.id
     tmp_path = None
 
     # ── bloqueo concurrente por usuario ──────────────────────────────────────
-    # Aplica a todos los usuarios, incluidos admins (exentos del rate limit,
-    # pero no de la protección de recursos).
+    # Aplica a todos los usuarios, incluidos admins y propietario.
     with _analisis_lock:
         if uid in _analisis_en_curso:
             return jsonify({
@@ -4182,9 +4181,9 @@ def analizar():
 
 @app.route("/api/kucoin/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_kucoin():
     """Análisis fiscal KuCoin — flujo MULTIARCHIVO con endpoint dedicado.
 
@@ -4363,9 +4362,9 @@ def analizar_kucoin():
 
 @app.route("/api/bitget/analizar", methods=["POST"])
 @login_required
-@limiter.limit("3 per 10 minutes", exempt_when=_is_admin)
-@limiter.limit("6 per hour",       exempt_when=_is_admin)
-@limiter.limit("15 per day",       exempt_when=_is_admin)
+@limiter.limit("3 per 10 minutes")
+@limiter.limit("6 per hour")
+@limiter.limit("15 per day")
 def analizar_bitget():
     """Análisis fiscal Bitget — flujo MULTIARCHIVO con endpoint dedicado.
 

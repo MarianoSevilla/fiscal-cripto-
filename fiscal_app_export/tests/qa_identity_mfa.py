@@ -754,3 +754,42 @@ def test_advisor_email_list_is_unchanged():
     make_user(role="user", email="advisor@example.invalid")
     with patch.object(auth, "FISCAL_ADVISOR_EMAILS", frozenset({"advisor@example.invalid"})):
         assert login("advisor@example.invalid").get("/api/me").json["user"]["is_fiscal_advisor"] is True
+
+
+# ── processing limits: no privilege exemption ─────────────────────────────────
+
+@pytest.mark.parametrize("path,allowed", [
+    ("/api/analizar", 3), ("/api/binance/analizar", 3),
+    ("/api/kucoin/analizar", 3), ("/api/bitget/analizar", 3),
+    ("/api/fifo/diagnostico-pdf", 20), ("/api/binance/diagnostico-pdf", 20),
+])
+@pytest.mark.parametrize("who", ["user", "admin", "owner"])
+def test_same_processing_limit_for_user_admin_and_owner(path, allowed, who):
+    user_id = make_user(role="user" if who == "user" else "admin")
+    client = login()
+    if who == "owner":
+        enrol(client, user_id)
+        app.config["OWNER_USER_ID"] = str(user_id)
+        assert owns(client)
+    limiter.enabled = True
+    limiter.reset()
+    try:
+        codes = [client.post(path, data={}).status_code for _ in range(allowed + 1)]
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert 429 not in codes[:allowed], codes
+    assert codes[-1] == 429, codes
+
+
+def test_modelo_721_exemption_is_untouched():
+    make_user()
+    client = login()
+    limiter.enabled = True
+    limiter.reset()
+    try:
+        codes = [client.post("/api/721", data={}).status_code for _ in range(5)]
+    finally:
+        limiter.enabled = False
+        limiter.reset()
+    assert 429 not in codes, codes
