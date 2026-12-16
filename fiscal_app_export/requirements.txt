@@ -46,6 +46,7 @@ pandas==3.0.6
 pillow==12.3.0
 psycopg2-binary==2.9.13
 pycparser==3.11
+pyotp==2.12.5
 pyparsing==3.3.3
 python-dateutil==2.9.0.post0
 reportlab==5.0.1

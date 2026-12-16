@@ -6,7 +6,8 @@ from urllib.parse import unquote, urlsplit
 AUTH_POST_PATHS = frozenset({
     '/api/login', '/api/register', '/api/forgot-password',
     '/api/reset-password', '/api/change-password', '/api/resend-verification',
-    '/api/logout',
+    '/api/logout', '/api/logout-all',
+    '/api/mfa/verify', '/api/mfa/enroll/start', '/api/mfa/enroll/confirm',
 })
 
 def safe_auth_next(value, default='/dashboard'):

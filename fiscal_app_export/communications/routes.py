@@ -20,10 +20,15 @@ from .service import (
 )
 from . import comms_bp
 from auth import _role_is_admin
+from security_events import log_event
 
 # Alias local — mantiene intactos todos los if not _is_admin(): abort(404)
 # sin cambiar el comportamiento (abort 404 en comunicaciones se preserva intencionadamente).
-_is_admin = _role_is_admin
+def _is_admin() -> bool:
+    allowed = _role_is_admin()
+    if not allowed and current_user.is_authenticated:
+        log_event("privileged_access_denied", "role", current_user.id)
+    return allowed
 
 
 # ── PROCESSING ERROR CONTACT CONTEXT ─────────────────────────────────────────

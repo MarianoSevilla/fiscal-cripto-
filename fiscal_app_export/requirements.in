@@ -11,6 +11,8 @@ flask-cors
 flask-compress
 flask-migrate
 authlib
+cryptography
+pyotp
 requests
 resend
 psycopg2-binary

@@ -29,7 +29,7 @@ import os
 from functools import wraps
 from typing import Optional
 
-from flask import abort, redirect
+from flask import abort, current_app, redirect, session
 from flask_login import current_user, login_required
 
 # ── Conjuntos de emails por variable de entorno ───────────────────────────────
@@ -62,7 +62,7 @@ def _role_is_admin() -> bool:
     if not current_user.is_authenticated:
         return False
     if getattr(current_user, "role", "user") == "admin":
-        return True
+        return not _mfa_owed()
     return current_user.email.strip().lower() in ADMIN_EMAILS
 
 
@@ -79,10 +79,56 @@ def _role_is_fiscal_advisor() -> bool:
     if not current_user.is_authenticated:
         return False
     role = getattr(current_user, "role", "user")
-    if role in ("admin", "fiscal_advisor"):
+    if role == "admin":
+        return not _mfa_owed()
+    if role == "fiscal_advisor":
         return True
     email = current_user.email.strip().lower()
     return email in FISCAL_ADVISOR_EMAILS or email in ADMIN_EMAILS
+
+
+def _mfa_owed() -> bool:
+    import mfa
+    return mfa.access_blocked(current_user)
+
+
+def is_owner() -> bool:
+    """
+    True solo para la cuenta propietaria, con MFA superada en esta sesión.
+
+    No depende de MFA_ENFORCEMENT ni de ninguna lista de emails. Relee la
+    cuenta en la base de datos en cada llamada, de modo que una suspensión o
+    una revocación surten efecto incluso dentro de una petición ya iniciada.
+    Ante cualquier duda (configuración, esquema, error) devuelve False.
+    """
+    try:
+        if not current_user.is_authenticated:
+            return False
+        configured = current_app.config.get("OWNER_USER_ID")
+        if (not isinstance(configured, str) or not configured.isascii()
+                or not configured.isdigit() or int(configured) != current_user.id):
+            return False
+
+        import mfa
+        from models import db, identity_schema_ready
+        if not identity_schema_ready():
+            return False
+        user = current_user._get_current_object()
+        db.session.refresh(user, attribute_names=[
+            "password_hash", "google_id", "session_version", "role",
+            "is_active", "email_verified_at", "owner_suspended_at",
+        ])
+        return bool(
+            session.get("_user_id") == user.get_id()
+            and user.role == "admin"
+            and user.is_active
+            and user.email_verified_at is not None
+            and user.owner_suspended_at is None
+            and mfa.session_is_verified(user)
+        )
+    except Exception:
+        current_app.logger.warning("owner_check_failed_closed")
+        return False
 
 
 def _has_any_role(*roles: str) -> bool:
@@ -132,6 +178,8 @@ def require_roles(
         @login_required
         def wrapper(*args, **kwargs):
             if not _has_any_role(*roles):
+                from security_events import log_event
+                log_event("privileged_access_denied", "role", current_user.id)
                 if on_fail_redirect is not None:
                     return redirect(on_fail_redirect)
                 abort(on_fail_abort)
