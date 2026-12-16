@@ -108,9 +108,9 @@ with app.app_context():
         conn.exec_driver_sql("CREATE TABLE alembic_version (version_num VARCHAR(32) NOT NULL)")
         conn.exec_driver_sql("INSERT INTO alembic_version(version_num) VALUES ('b4c5d6e7f8a9')")
     owner = User(email="credits-owner-pg18@example.invalid", full_name="Synthetic owner",
-                 role="user", plan="free", is_active=True)
+                 role="admin", plan="free", is_active=True)
     other = User(email="credits-other-pg18@example.invalid", full_name="Synthetic other",
-                 role="user", plan="free", is_active=True)
+                 role="admin", plan="free", is_active=True)
     db.session.add_all([owner, other]); db.session.flush()
     owner_id, other_id = owner.id, other.id
     db.session.add_all([CreditWallet(user_id=owner_id), CreditWallet(user_id=other_id)])
@@ -234,9 +234,18 @@ for _ in range(2):
 assert other_client.get(report_url).status_code == 404
 with app.app_context():
     assert balance(owner_id) == {"available": 180, "reserved": 0, "frozen": False}
+    from credit_usage import credit_usage
+    usage = credit_usage(owner_id)
+    assert (usage["bought"], usage["used"], usage["available"], usage["reserved"]) == (230, 50, 180, 0), usage
+    assert usage["purchases"][0]["available"] == 230
+    assert usage["usages"][0]["available"] == 180
+    assert usage["exchanges"][0]["amount"] == 50
+    assert credit_usage(other_id)["used"] == 0
+
     persisted_definitive = db.session.get(CreditAnalysis, definitive_id)
     assert persisted_definitive.status == "consumed"
     assert persisted_definitive.execution_started_at is not None
+assert owner_client.get("/uso").status_code == 200
 
 # Real missing-inventory response is provisional, has no tax figures, and its
 # diagnostic PDF is retained encrypted for the purchased operation.
@@ -504,3 +513,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+

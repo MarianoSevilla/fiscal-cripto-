@@ -8,7 +8,7 @@ from uuid import UUID
 from urllib.parse import urlsplit
 from sqlalchemy import text
 
-from flask import Blueprint, current_app, jsonify, request, session, g
+from flask import Blueprint, current_app, jsonify, request, session, g, render_template, make_response, abort
 from flask_login import current_user, login_required
 from itsdangerous import BadSignature, SignatureExpired, URLSafeTimedSerializer
 
@@ -88,10 +88,28 @@ def _pilot_ready() -> bool:
     return _credits_schema_ready(live=mode == "live")
 
 
+def credits_user_access() -> bool:
+    """Pre-launch access requires the persisted administrator role, not an email."""
+    return current_user.is_authenticated and getattr(current_user, "role", None) == "admin"
+
+
+@credits_bp.before_request
+def _require_credit_role():
+    # Webhooks have their own provider signature boundary and no user session.
+    if request.endpoint in {"credits.test_webhook", "credits.live_webhook"}:
+        return None
+    # Keep the existing login_required behavior for unauthenticated callers.
+    if current_user.is_authenticated and not credits_user_access():
+        if request.endpoint == "credits.usage_page":
+            abort(404)
+        return jsonify({"error": "Recurso no disponible."}), 404
+    return None
+
+
 @credits_bp.app_context_processor
 def _credits_template_context():
     """Render the same server-side readiness gate used by the API boundary."""
-    ready = _pilot_ready()
+    ready = credits_user_access() and _pilot_ready()
     return {"credits_pilot_enabled": ready,
             "credits_payment_mode": credits_checkout_mode() if ready else None,
             "credits_sales_paused": bool(current_app.config.get("CREDITS_SALES_PAUSED"))}
@@ -136,7 +154,7 @@ def register_analysis_hooks(app):
 
     @app.before_request
     def _require_authorized_credit_run():
-        if not _pilot_ready() or request.endpoint not in analysis_endpoints:
+        if request.endpoint not in analysis_endpoints or not credits_user_access() or not _pilot_ready():
             return None
         if not current_user.is_authenticated:
             return None  # let the existing @login_required contract respond
@@ -340,6 +358,48 @@ def register_analysis_hooks(app):
                 current_app.logger.warning(
                     "[CREDITS_EXECUTION_LOCK] release failed type=%s", type(exc).__name__
                 )
+
+
+@credits_bp.get("/uso")
+@login_required
+def usage_page():
+    """Administrator-only, owner-scoped usage, independent of opening sales."""
+    from credit_usage import credit_usage, format_euros, PAGE_SIZE
+
+    detail = request.args.get("detail")
+    if detail not in ("purchase", "usage"):
+        detail = None
+    page = max(1, min(100000, request.args.get("page", 1, type=int)))
+    purchase_page = page if detail == "purchase" else 1
+    usage_page_number = page if detail == "usage" else 1
+    usage = None
+    if _credits_schema_ready(live=False):
+        try:
+            usage = credit_usage(current_user.id, purchase_page=purchase_page,
+                                 usage_page=usage_page_number)
+        except Exception as exc:
+            db.session.rollback()
+            current_app.logger.warning("[CREDITS_USAGE] read unavailable type=%s", type(exc).__name__)
+    # Do not expose a new testing checkout to public accounts. The existing
+    # purchase endpoint still enforces the mode, pause, CSRF and wallet gates.
+    sales_available = bool(usage is not None and not usage["frozen"]
+                           and credits_checkout_mode() == "live"
+                           and not current_app.config.get("CREDITS_SALES_PAUSED")
+                           and _pilot_ready())
+    packages = [dict(key=key, label=pack["label"], credits=pack["credits"],
+                     price=format_euros(pack["price_cents"]))
+                for key, pack in PACKAGES.items()]
+    response = make_response(render_template(
+        "usage_apple.html", usage=usage, detail=detail,
+        purchase_page=purchase_page, usage_page=usage_page_number, page_size=PAGE_SIZE,
+        show_buy=request.args.get("buy") == "1", sales_available=sales_available,
+        test_mode=credits_checkout_mode() == "test", packages=packages,
+    ))
+    response.headers["Cache-Control"] = "private, no-store"
+    response.headers["Pragma"] = "no-cache"
+    response.headers["X-Robots-Tag"] = "noindex, nofollow"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 @credits_bp.get("/api/credits/status")
@@ -644,3 +704,4 @@ def _stripe_webhook(mode: str):
         current_app.logger.error("[CREDITS_WEBHOOK] event processing failed type=%s", type(exc).__name__)
         return jsonify({"error": "No se ha podido confirmar el evento."}), 500
     return jsonify({"received": True, "handled": bool(handled)}), 200
+

@@ -31,6 +31,7 @@
             <div class="snav-dropdown" id="snavDropdown">
               <a href="/dashboard" class="snav-dd-item"             id="snavItemDash">Mi espacio fiscal</a>
               <a href="/account"   class="snav-dd-item"             id="snavItemAccount">Mi cuenta</a>
+              <a href="/uso"       class="snav-dd-item snav-hidden" id="snavItemUsage">Uso</a>
               <a href="/stats"     class="snav-dd-item snav-hidden" id="snavItemStats">Stats</a>
               <a href="/admin/asesoramiento"      class="snav-dd-item snav-hidden" id="snavItemAdminAsesoria">Panel asesoramiento</a>
               <a href="/admin/comunicaciones"     class="snav-dd-item snav-hidden" id="snavItemAdminComms">Comunicaciones</a>
@@ -69,6 +70,7 @@
     // Dropdown items (avatar menu)
     const map = {
       '/account':                   'snavItemAccount',
+      '/uso':                       'snavItemUsage',
       '/dashboard':                 'snavItemDash',
       '/stats':                     'snavItemStats',
       '/admin/asesoramiento':       'snavItemAdminAsesoria',
@@ -273,6 +275,9 @@
     const retry = document.getElementById('snavAuthRetry');
     const status = document.getElementById('snavAuthStatus');
     nav.dataset.authState = 'loading';
+    const usageItem = document.getElementById('snavItemUsage');
+    if (usageItem) usageItem.classList.add('snav-hidden');
+    refreshMobileMenu();
     let settled = false;
     const waiting = setTimeout(function () {
       if (settled) return;
@@ -309,6 +314,9 @@
             const name = user.full_name || user.email || 'U';
             avatar.textContent = name.charAt(0).toUpperCase();
           }
+
+          // Uso uses the explicit persisted-role capability (not the legacy email fallback).
+          if (usageItem && user.credits_admin === true) usageItem.classList.remove('snav-hidden');
 
           // Mostrar items según rol
           if (user.is_admin) {
@@ -416,4 +424,5 @@
   }
 
 })();
+
 

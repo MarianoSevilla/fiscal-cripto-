@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from flask import Flask, jsonify, request, render_template_string
-from flask_login import LoginManager, login_required
+from flask_login import LoginManager, login_required, login_user
 
 from models import db, User, CreditWallet, CreditPurchase, CreditAnalysis, CreditLedgerEntry
 from credit_ledger import attach_checkout_session, confirm_test_payment, balance, begin_analysis
@@ -69,8 +69,8 @@ def web(tmp_path):
 
     with app.app_context():
         db.create_all()
-        first = User(email="credits-user-a@example.invalid", is_active=True)
-        second = User(email="credits-user-b@example.invalid", is_active=True)
+        first = User(email="credits-user-a@example.invalid", is_active=True, role="admin")
+        second = User(email="credits-user-b@example.invalid", is_active=True, role="admin")
         db.session.add_all([first, second])
         db.session.flush()
         db.session.add_all([
@@ -96,8 +96,10 @@ def _login(client, user_id):
 
 
 def test_template_pilot_gate_matches_disabled_by_default_server_boundary(web):
-    app, _ = web
+    app, (owner, _) = web
     with app.test_request_context("/"):
+        assert render_template_string("{{ credits_pilot_enabled | tojson }}") == "false"
+        login_user(db.session.get(User, owner))
         app.config["CREDITS_ENABLED"] = False
         assert render_template_string(
             "{{ credits_pilot_enabled | tojson }}"
@@ -545,3 +547,31 @@ def test_live_checkout_needs_explicit_flags_and_preserves_delivery_during_pause(
     assert deliver(live_secret).json["handled"] is True
     assert deliver(live_secret).json["handled"] is False
     assert client.get("/api/credits/status").json["balance"]["available"] == before + 110
+
+@pytest.mark.parametrize("role", ["user", "fiscal_advisor"])
+def test_non_admin_has_no_credit_pilot_even_when_test_mode_is_ready(web, role):
+    app, (owner, _) = web
+    with app.app_context():
+        db.session.get(User, owner).role = role
+        db.session.commit()
+    client = app.test_client()
+    _login(client, owner)
+    for method, path in (
+        ("get", "/api/credits/status"),
+        ("get", "/api/credits/csrf"),
+        ("get", "/api/credits/packages"),
+        ("get", "/api/credits/analyses/pending"),
+        ("post", "/api/credits/quote"),
+        ("post", "/api/credits/authorize"),
+        ("post", "/api/credits/purchases/basic"),
+        ("post", "/api/credits/analyses/00000000-0000-0000-0000-000000000000/recover"),
+        ("get", "/api/credits/analyses/00000000-0000-0000-0000-000000000000/download"),
+    ):
+        assert getattr(client, method)(path).status_code == 404, (role, path)
+    # The ordinary FIFO route still executes without a credit reservation or charge.
+    response = client.post("/api/analizar", data={"test_result": "definitive"})
+    assert response.status_code == 200 and response.json["ok"] is True
+    assert "credits_charged" not in response.json
+    with app.test_request_context("/"):
+        login_user(db.session.get(User, owner))
+        assert render_template_string("{{ credits_pilot_enabled | tojson }}") == "false"

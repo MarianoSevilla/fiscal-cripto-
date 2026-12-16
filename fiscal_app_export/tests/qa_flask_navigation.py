@@ -22,11 +22,11 @@ APP_DIR = Path(__file__).resolve().parents[1]
 
 ROUTES = (
     "/", "/como-funciona", "/faq", "/contacto",
-    "/dashboard", "/account", "/admin/asesoramiento",
+    "/dashboard", "/account", "/uso", "/admin/asesoramiento",
     "/stats", "/mis-solicitudes-fiscales", "/admin/contactos", "/admin/recursos", "/admin/comunicaciones",
 )
 PRIVATE_PAGES = (
-    "/dashboard", "/account", "/admin/asesoramiento", "/stats",
+    "/dashboard", "/account", "/uso", "/admin/asesoramiento", "/stats",
     "/mis-solicitudes-fiscales", "/admin/contactos", "/admin/recursos", "/admin/comunicaciones",
 )
 ROLES = ("visitante", "usuario", "asesor", "administrador")
@@ -40,6 +40,8 @@ def expected_http(role, path):
         return 302
     if path in ("/dashboard", "/account"):
         return 200
+    if path == "/uso":
+        return 200 if role == "administrador" else 404
     if path in ("/admin/asesoramiento", "/admin/recursos"):
         return 200 if role in ("asesor", "administrador") else 302
     if path in ("/stats", "/admin/contactos"):
@@ -154,6 +156,7 @@ def check_back_end(app, identities):
             else:
                 assert user["email"].endswith("@example.invalid")
                 assert user["is_admin"] == (role == "administrador")
+                assert user["credits_admin"] == (role == "administrador")
                 assert user["is_fiscal_advisor"] == (role in ("asesor", "administrador"))
             total += 1
             for path in ROUTES:
@@ -230,6 +233,9 @@ def check_browsers(app, identities, origin):
                         assert (menu.locator('a[href="/dashboard"]:visible').count() > 0) == (
                             role != "visitante"
                         ), (role,width,"dashboard")
+                        assert (menu.locator('a[href="/uso"]:visible').count() > 0) == (
+                            role == "administrador"
+                        ), (role,width,"uso")
                         assert (menu.locator('a[href="/admin/asesoramiento"]:visible').count() > 0) == (
                             role in ("asesor","administrador")
                         ), (role,width,"advisor")
@@ -343,9 +349,12 @@ def main():
                                flask_cookie(app, identities["usuario"]))
         from qa_contacto_integration import check_contacto
         check_contacto(app,origin)
+        from qa_usage_apple import run_usage_apple
+        run_usage_apple(app, origin, restrict_network, flask_cookie)
     print(f"Flask real: {backend} HTTP/API checks PASS; {browser} browser checks PASS")
 
 
 if __name__ == "__main__":
     main()
+
 

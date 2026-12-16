@@ -264,7 +264,7 @@ migrate = Migrate(app, db)
 # ── BLUEPRINTS ────────────────────────────────
 from communications import comms_bp          # noqa: E402
 app.register_blueprint(comms_bp)
-from credits_routes import credits_bp, register_analysis_hooks, credits_checkout_mode  # noqa: E402
+from credits_routes import credits_bp, register_analysis_hooks, credits_checkout_mode, credits_user_access  # noqa: E402
 app.register_blueprint(credits_bp)
 register_analysis_hooks(app)
 from credit_support import register_credit_support_cli  # noqa: E402
@@ -5250,7 +5250,8 @@ def me():
     if not current_user.is_authenticated:
         return jsonify({"user": None})
     return jsonify({"user": {
-        "credits_pilot":  credits_checkout_mode() is not None,
+        "credits_pilot":  credits_user_access() and credits_checkout_mode() is not None,
+        "credits_admin":  credits_user_access(),
         "email":          current_user.email,
         "full_name":      current_user.full_name or "",
         "nif":            current_user.nif or "",
